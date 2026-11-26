@@ -1,0 +1,7 @@
+// ~/.config/niri/rules.kdl
+
+// Firefox Picture-in-Picture
+window-rule {
+    match app-id=r#"firefox$"# title="^Picture-in-Picture$"
+    open-floating true
+}

@@ -1,0 +1,16 @@
+// ~/.config/niri/input.kdl
+
+input {
+    keyboard {
+        xkb {
+            layout "us,br"
+        }
+
+        numlock
+    }
+
+    touchpad {
+        tap
+        natural-scroll
+    }
+}

@@ -1,0 +1,14 @@
+// ~/.config/niri/outputs.kdl
+
+// Add monitor-specific settings here when needed.
+//
+// Discover monitor names with:
+// niri msg outputs
+//
+// Example:
+//
+output "eDP-1" {
+    mode "1920x1080@120.030"
+    scale 1
+    position x=0 y=0
+}
