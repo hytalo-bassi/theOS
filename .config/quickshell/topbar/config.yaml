@@ -1,0 +1,14 @@
+left:   [window-name]
+center: [workspaces]
+right:  [wifi, volume, battery, clock]
+
+modules:
+  wifi:
+    interval: 5
+    show-ssid: true
+    on-click: [foot, -e, nmtui]
+  volume:
+    step: 0.05
+    max-volume: 1.0
+  battery:
+    low-threshold: 20
