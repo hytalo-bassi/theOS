@@ -1,3 +1,9 @@
+## Installation
+
+```bash
+sudo pacman -S go-yq
+```
+
 ## How to use
 
 Niri is the default window manager, its configuration is available
