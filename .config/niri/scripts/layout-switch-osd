@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+
+niri msg action switch-layout next
+
+layout=$(niri msg keyboard-layouts | sed -n '/\*/s/.*\* *[0-9]* //p')
+
+# Optional custom acronyms
+case "$layout" in
+    "English (US)")        acronym="US" ;;
+    "Portuguese (Brazil)") acronym="BR" ;;
+    "German")              acronym="DE" ;;
+    *)
+        if [[ "$layout" =~ \(([A-Za-z]{2})\) ]]; then
+            acronym="${BASH_REMATCH[1]}"
+        else
+            acronym="${layout:0:2}"
+        fi
+        ;;
+esac
+
+lang="$layout"
+
+osd keyboard-layout "${acronym}" "${layout}"
