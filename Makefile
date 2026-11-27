@@ -1,0 +1,166 @@
+# theOS — build, test, install
+#
+# Targets:
+#   make build          Build the Rust OSD in release mode
+#   make test           Run Rust tests and validate configuration/scripts
+#   make install        Install the OSD binary and link the desktop configuration
+#   make clean          Remove generated Rust build artifacts
+#   make check-config   Validate YAML, scripts, and Niri configuration only
+#   make help           Show this help
+#   make verify         Run full verification gate (generic profiles)
+#   make verify-task    Criterion-level verification for a task (TASK_ID=...)
+#   make verify-status  Report recorded completion status for a task (TASK_ID=...)
+#   make verify-enforcement  Run adversarial enforcement self-test
+#
+# Overrides:
+#   PREFIX=~/.local     Install prefix for the osd binary (default: $(HOME)/.local)
+#   BINDIR=...          Binary directory (default: $(PREFIX)/bin)
+#   CONFIG_HOME=...     Configuration root (default: $XDG_CONFIG_HOME or ~/.config)
+#   FORCE=1             Back up conflicting configuration files and replace them
+#   CARGO=cargo         Cargo executable
+#   TASK_ID=...         Task ID for verify-task / verify-status targets
+
+SHELL := /bin/sh
+
+CARGO ?= cargo
+PREFIX ?= $(HOME)/.local
+BINDIR ?= $(PREFIX)/bin
+CONFIG_HOME ?= $(if $(XDG_CONFIG_HOME),$(XDG_CONFIG_HOME),$(HOME)/.config)
+FORCE ?= 0
+
+OSD_MANIFEST := osd/Cargo.toml
+OSD_BIN := osd/target/release/osd
+OSD_EXAMPLE := osd/config.example.yaml
+
+NIRI_SRC := niri
+QS_SRC := shell/topbar
+QS_DEST := $(CONFIG_HOME)/quickshell/topbar
+
+INSTALL_FILE := $(CURDIR)/scripts/install-file.sh
+
+.PHONY: all build test check-config install clean help
+
+all: build
+
+build:
+	$(CARGO) build --release --locked --manifest-path "$(OSD_MANIFEST)"
+
+test: check-config
+	$(CARGO) test --locked --manifest-path "$(OSD_MANIFEST)"
+
+check-config:
+	@command -v yq >/dev/null 2>&1 || { \
+		echo "error: yq (mikefarah v4) is required to validate YAML configuration" >&2; \
+		exit 1; \
+	}
+	@yq -e '.' "$(OSD_EXAMPLE)" >/dev/null && echo "ok: $(OSD_EXAMPLE)"
+	@yq -e '.' "$(QS_SRC)/config.yaml" >/dev/null && echo "ok: $(QS_SRC)/config.yaml"
+	@sh -n "$(INSTALL_FILE)" && echo "ok: $(INSTALL_FILE)"
+	@if command -v bash >/dev/null 2>&1; then \
+		bash -n "$(NIRI_SRC)/scripts/layout-switch-osd" \
+			&& echo "ok: $(NIRI_SRC)/scripts/layout-switch-osd"; \
+	else \
+		echo "note: bash not found; skipped layout helper syntax check"; \
+	fi
+	@if command -v niri >/dev/null 2>&1; then \
+		if niri validate -c "$(NIRI_SRC)/config.kdl" >/dev/null 2>&1; then \
+			echo "ok: $(NIRI_SRC)/config.kdl"; \
+		else \
+			echo "error: invalid Niri configuration" >&2; \
+			niri validate -c "$(NIRI_SRC)/config.kdl"; \
+			exit 1; \
+		fi; \
+	else \
+		echo "note: niri not found; skipped Niri configuration validation"; \
+	fi
+
+install: build
+	install -Dm755 "$(OSD_BIN)" "$(BINDIR)/osd"
+	@echo "ok: $(BINDIR)/osd"
+	@if [ -e "$(CONFIG_HOME)/osd/config.yaml" ]; then \
+		if [ "$(FORCE)" = "1" ]; then \
+			backup="$(CONFIG_HOME)/osd/config.yaml.bak.$$(date +%Y%m%d-%H%M%S)"; \
+			mv "$(CONFIG_HOME)/osd/config.yaml" "$$backup"; \
+			install -Dm644 "$(OSD_EXAMPLE)" "$(CONFIG_HOME)/osd/config.yaml"; \
+			echo "backup: $$backup"; \
+			echo "copy: $(CONFIG_HOME)/osd/config.yaml"; \
+		else \
+			echo "keep: $(CONFIG_HOME)/osd/config.yaml (set FORCE=1 to back up and replace)"; \
+		fi; \
+	else \
+		install -Dm644 "$(OSD_EXAMPLE)" "$(CONFIG_HOME)/osd/config.yaml"; \
+		echo "copy: $(CONFIG_HOME)/osd/config.yaml"; \
+	fi
+	@set -e; tmp=$$(mktemp); trap 'rm -f "$$tmp"' 0; \
+	find "$(NIRI_SRC)" -type f -print > "$$tmp"; \
+	while IFS= read -r src; do \
+		rel=$${src#$(NIRI_SRC)/}; \
+		FORCE=$(FORCE) "$(INSTALL_FILE)" "$$src" "$(CONFIG_HOME)/niri/$$rel"; \
+	done < "$$tmp"
+	@set -e; tmp=$$(mktemp); trap 'rm -f "$$tmp"' 0; \
+	find "$(QS_SRC)" -type f -print > "$$tmp"; \
+	while IFS= read -r src; do \
+		rel=$${src#$(QS_SRC)/}; \
+		FORCE=$(FORCE) "$(INSTALL_FILE)" "$$src" "$(QS_DEST)/$$rel"; \
+	done < "$$tmp"
+
+clean:
+	$(CARGO) clean --manifest-path "$(OSD_MANIFEST)"
+
+help:
+	@printf '%s\n' \
+		'theOS' \
+		'' \
+		'Usage: make <target> [VARIABLE=value]' \
+		'' \
+		'Targets:' \
+		'  build         Build the Rust OSD in release mode' \
+		'  test          Run Rust tests and validate configuration/scripts' \
+		'  install       Install the OSD binary and link desktop configuration' \
+		'  clean         Remove generated Rust build artifacts' \
+		'  check-config  Validate YAML, scripts, and Niri configuration only' \
+		'  help          Show this help' \
+		'  verify        Run full verification gate (generic profiles)' \
+		'  verify-task   Criterion-level verification for a task (TASK_ID=...)' \
+		'  verify-status Report recorded completion status for a task (TASK_ID=...)' \
+		'  verify-enforcement Run adversarial enforcement self-test' \
+		'' \
+		'Variables:' \
+		'  PREFIX        Install prefix for the osd binary (default: $$HOME/.local)' \
+		'  BINDIR        Binary directory (default: $$PREFIX/bin)' \
+		'  CONFIG_HOME   Configuration root (default: $$XDG_CONFIG_HOME or $$HOME/.config)' \
+		'  FORCE=1       Back up conflicting configuration files and replace them' \
+		'  CARGO         Cargo executable (default: cargo)' \
+		'  TASK_ID       Task ID for verify-task / verify-status targets'
+
+# --- Enforcement System & Verification Gate Targets ---
+.PHONY: verify verify-test verify-config verify-install verify-task verify-status verify-enforcement
+
+verify:
+	@sh scripts/agent/verify.sh all
+
+verify-test:
+	@sh scripts/agent/verify.sh test
+
+verify-config:
+	@sh scripts/agent/verify.sh config
+
+verify-install:
+	@sh scripts/agent/verify.sh install
+
+verify-task:
+	@if [ -z "$(TASK_ID)" ]; then \
+		echo "error: TASK_ID is required (e.g. make verify-task TASK_ID=task-...)" >&2; \
+		exit 1; \
+	fi
+	@sh scripts/agent/verify.sh task "$(TASK_ID)"
+
+verify-status:
+	@if [ -z "$(TASK_ID)" ]; then \
+		echo "error: TASK_ID is required (e.g. make verify-status TASK_ID=task-...)" >&2; \
+		exit 1; \
+	fi
+	@sh scripts/agent/verify.sh status "$(TASK_ID)"
+
+verify-enforcement:
+	@python3 scripts/agent/test_enforcement.py

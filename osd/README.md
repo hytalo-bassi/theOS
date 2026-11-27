@@ -3,7 +3,9 @@
 A small, native Wayland OSD for keyboard-layout notifications.
 
 `osd` draws a transient rounded panel with an icon, a layout acronym, and the
-full layout name. It is designed to be called from a compositor keybind:
+full layout name. It is the `osd/` package of the theOS monorepo; commands in
+this README run from this directory unless stated otherwise. It is designed to
+be called from a compositor keybind:
 
 ```sh
 osd keyboard-layout BR "Português (Brasil)"

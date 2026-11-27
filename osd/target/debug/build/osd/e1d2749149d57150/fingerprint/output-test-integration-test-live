@@ -1,1 +1,0 @@
-{"$message_type":"unused_extern","lint_level":"force-warn","unused_extern_names":["cairo","glib","libc","pango","pangocairo","resvg","serde","serde_yaml_ng","thiserror","wayland_client","wayland_protocols_wlr"]}

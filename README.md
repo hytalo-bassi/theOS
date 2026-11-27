@@ -1,33 +1,323 @@
-## Installation
+# theOS
 
-```bash
-sudo pacman -S go-yq
+A curated Wayland desktop ecosystem that bridges **Niri**, **Quickshell**, and a
+native Rust-based **OSD** into a cohesive, customizable, and
+performance-conscious environment.
+
+theOS is not a monolithic desktop environment. It is a small, opinionated
+configuration and tooling layer around three independent projects:
+
+| Component | Responsibility | Configuration |
+| --- | --- | --- |
+| **Niri** | Scrollable-tiling Wayland compositor: windows, workspaces, input, outputs, keybinds | `~/.config/niri/*.kdl` |
+| **Quickshell** | Persistent, reactive UI: the top bar | `~/.config/quickshell/topbar/config.yaml` and QML |
+| **osd** | Transient native Wayland on-screen display for keyboard-layout changes | `~/.config/osd/config.yaml` |
+
+The repository is organized by domain: `osd/` for the Rust crate,
+`shell/topbar/` for Quickshell, `niri/` for compositor configuration, and
+`core/` for shared resources. `make install` maps the component files into the
+user's XDG locations.
+
+## Architecture
+
+```text
+Niri (Wayland compositor)
+ ├─ keybind ──> ~/.config/niri/scripts/layout-switch-osd
+ │                 ├─ niri msg action switch-layout next
+ │                 ├─ niri msg keyboard-layouts
+ │                 └─ osd keyboard-layout <ACRONYM> <NAME>
+ │                       └─ layer-shell panel, then exit
+ ├─ startup ──> qs -n -d -c topbar
+ │                 ├─ niri msg --json event-stream  (state)
+ │                 ├─ niri msg action ...           (commands)
+ │                 └─ ~/.config/quickshell/topbar/config.yaml (yq)
+ └─ owns windows, workspaces, outputs, input
 ```
 
-## How to use
+The boundaries are intentional:
 
-Niri is the default window manager, its configuration is available
+- **Niri is the source of truth** for window, workspace, output, and input
+  state. It also hosts layer-shell surfaces.
+- **Quickshell is a client of Niri.** The top bar observes Niri's JSON event
+  stream, sends actions back through `niri msg action`, and renders persistent
+  UI. It does not manage windows itself.
+- **`osd` is a transient overlay.** The first invocation becomes a short-lived
+  layer-shell server; later invocations send content over
+  `$XDG_RUNTIME_DIR/osd/osd.sock` and exit. It does not poll Niri and leaves no
+  idle daemon behind.
+- **There is no central configuration daemon or shared icon store.** Each
+  component owns its configuration format and rendering path. This keeps the
+  system small and avoids a mandatory background service.
 
-### Quickshell
+See [`docs/architecture.md`](docs/architecture.md) for data flow, install
+layout, testing boundaries, and design constraints. OSD internals (IPC
+security, renderer, animation, performance) are documented in
+[`osd/README.md`](osd/README.md).
 
-Quickshell is used here for every component of UI that is:
-- Persistent: the systems needs that as a component for a long time
-- Highly reactive: the system needs to update it constantly without delay
-- Part of the system look-and-feel: if the component is as important to the user as the overall system and the UI without the component seems incomplete.
+## Prerequisites
 
-## Terms
+### Required
+
+- **Niri** with `zwlr_layer_shell_v1` support. Tested with Niri 26.04.
+- **Quickshell**. Tested with Quickshell 0.3.2.
+- **`yq`** (mikefarah v4; the Arch package is `go-yq`). The top bar uses it to
+  parse `config.yaml`.
+- **Rust 1.80 or newer** and Cargo.
+- **Wayland, Cairo, Pango, fontconfig**, `pkg-config`, and at least one font.
+- A valid **`XDG_RUNTIME_DIR`** (provided by a normal Wayland session).
+
+### Optional
+
+These are only needed by the corresponding top-bar module or example bind:
+
+- `nmcli` (NetworkManager) for the `wifi` module.
+- UPower for the `battery` module.
+- PipeWire for the `volume` module.
+- `alacritty`, `fuzzel`, and `foot` for the example Niri binds and the default
+  Wi-Fi click action.
+- `bash` for `~/.config/niri/scripts/layout-switch-osd`.
+
+### Arch Linux
+
+```sh
+sudo pacman -S --needed base-devel pkgconf wayland cairo pango fontconfig \
+  niri quickshell go-yq rust
+
+# Optional applets and example applications
+sudo pacman -S --needed networkmanager upower pipewire alacritty fuzzel foot
+```
+
+Debian/Ubuntu and Fedora build dependencies for `osd` are listed in
+[`osd/README.md`](osd/README.md). Niri and Quickshell packaging varies by
+distribution; install them from your distribution or upstream.
+
+Verify the core tools:
+
+```sh
+for tool in niri qs yq cargo; do command -v "$tool"; done
+```
+
+## Quick Start
+
+From a checkout of this repository:
+
+```sh
+make build
+make test
+make install
+```
+
+`make install` does not require root. It installs:
+
+| Source | Destination | Method |
+| --- | --- | --- |
+| `osd/target/release/osd` | `~/.local/bin/osd` | copy |
+| `osd/config.example.yaml` | `~/.config/osd/config.yaml` | copy, only if absent |
+| `niri/**` | `~/.config/niri/**` | symlink |
+| `shell/topbar/**` | `~/.config/quickshell/topbar/**` | symlink |
+
+Paths use the default `~/.config`; `make install` honors `$XDG_CONFIG_HOME`.
+`PREFIX`, `BINDIR`, and `CONFIG_HOME` override the destinations (`make help`
+lists them). The OSD binary is replaced on every install. Existing
+**configuration** files are never overwritten silently: if a destination already
+exists and differs,
+`make install` prints a `skip:` message (`keep:` for the OSD config) and leaves
+it alone. To back up the existing file and replace it with the repository
+version:
+
+```sh
+make install FORCE=1
+```
+
+Backups are written next to the original as `*.bak.YYYYMMDD-HHMMSS`. The
+install is idempotent: repeating it reuses correct symlinks and leaves
+identical files untouched.
+
+Make sure the binary directory is in `PATH`:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+### Start and verify
+
+Niri reads `~/.config/niri/config.kdl`; the included `startup.kdl` starts the
+top bar with:
+
+```sh
+qs -n -d -c topbar
+```
+
+If Niri is already running and you just installed, restart the session or run
+that command manually. For foreground logs while debugging:
+
+```sh
+qs -c topbar
+```
+
+Verify the pieces:
+
+```sh
+osd --version
+qs ipc -c topbar call topbar status
+osd keyboard-layout US "English (US)"
+niri msg keyboard-layouts
+```
+
+`osd keyboard-layout ...` should draw a transient panel. `qs ipc -c topbar call
+topbar status` should print the bar's force/fullscreen/hidden state. The Niri
+keybind `Alt+Space` runs `~/.config/niri/scripts/layout-switch-osd`, which
+switches the layout and shows the OSD.
+
+### Customize
+
+- **Top bar layout and modules** — edit
+  `~/.config/quickshell/topbar/config.yaml`. The `left`, `center`, and `right`
+  lists contain module names; `modules.<name>` contains per-module options.
+  Available modules are `window-name`, `workspaces`, `wifi`, `volume`,
+  `battery`, and `clock`.
+  - Set `TOPBAR_CONFIG=/path/to/config.yaml` before starting Quickshell to use
+    an alternate configuration file.
+  - To add a module, create `modules/MyModule.qml` with a
+    `property var options: ({})` and reference `my-module` in the layout.
+- **OSD appearance** — edit `~/.config/osd/config.yaml`. Every field is
+  optional; see [`osd/config.example.yaml`](osd/config.example.yaml) and
+  [`osd/README.md`](osd/README.md). Use `osd --config PATH ...` for an alternate
+  file, and `OSD_DEBUG=1` for lifecycle diagnostics.
+- **Niri keybinds, layout, input, outputs** — edit `~/.config/niri/*.kdl`.
+  Validate with `niri validate`. The repository config is split into modules
+  and included from `config.kdl`.
+- **Icons** — there is currently no shared icon store. `osd` uses its built-in
+  keyboard glyph or the PNG/SVG file at `icon.path`. The top bar resolves
+  application icons through `Quickshell.iconPath`, which follows the system
+  freedesktop icon theme, and uses text labels for its modules.
+- **Colors** — top-bar colors are defined in the QML modules, OSD colors in
+  `~/.config/osd/config.yaml`, and Niri colors in `niri/layout.kdl`. There is no
+  unified theme engine yet.
+
+If you already have a Niri configuration, `make install` will skip conflicting
+files. Merge the `Alt+Space` bind from `niri/binds.kdl` and the `startup.kdl`
+entry into your own configuration, or back up and replace your files with
+`make install FORCE=1`.
+
+### Troubleshooting
+
+- **`osd` reports that layer-shell is unavailable** — the compositor does not
+  implement `zwlr_layer_shell_v1`. Niri and other compositors that implement it
+  work; GNOME Shell/Mutter does not.
+- **`osd` reports `XDG_RUNTIME_DIR is not set`** — run it inside a Wayland
+  session, not from a bare TTY.
+- **The OSD does not appear** — run `osd keyboard-layout US "English (US)"`
+  manually with `OSD_DEBUG=1`; check `niri msg keyboard-layouts`; confirm the
+  socket directory `$XDG_RUNTIME_DIR/osd` is writable.
+- **The top bar does not appear** — check `qs list -c topbar`,
+  `qs log -c topbar`, and run `qs -c topbar` in the foreground. Confirm `yq` is
+  installed and `~/.config/quickshell/topbar/config.yaml` exists.
+- **The top bar appears empty** — the configuration was not parsed. Check
+  `yq -o=json '.' ~/.config/quickshell/topbar/config.yaml` and any
+  `TOPBAR_CONFIG` override.
+- **A module has no data** — install the corresponding service: `nmcli` for
+  Wi-Fi, UPower for battery, PipeWire for volume. Modules fail independently.
+- **`make install` prints `skip:` or `keep:`** — an existing file was
+  preserved. Merge it manually, or use `make install FORCE=1` to back it up and
+  replace it. If only some files were skipped, review the installed tree before
+  starting the session; it may mix repository and existing files.
+- **`make test` fails on configuration** — install `go-yq`/`yq`; fix the KDL
+  reported by `niri validate`.
+
+## Development
+
+| Target | Purpose |
+| --- | --- |
+| `make build` | Build `osd` in release mode with the locked dependency set |
+| `make test` | Validate YAML, scripts, and Niri config, then run the Rust tests |
+| `make check-config` | Run only the configuration and script validation |
+| `make install` | Install the binary and link the desktop configuration |
+| `make clean` | Remove Rust build artifacts |
+| `make help` | Show targets and variables |
+
+`make build` delegates to:
+
+```sh
+cargo build --release --locked --manifest-path osd/Cargo.toml
+```
+
+The release profile is defined in [`osd/Cargo.toml`](osd/Cargo.toml)
+(`opt-level = "z"`, full LTO, one codegen unit, stripped symbols,
+`panic = "abort"`). The Makefile does not duplicate those settings.
+
+`make test` runs:
+
+```sh
+yq -e '.' osd/config.example.yaml
+yq -e '.' shell/topbar/config.yaml
+sh -n scripts/install-file.sh
+bash -n niri/scripts/layout-switch-osd   # when bash is installed
+niri validate -c niri/config.kdl         # when niri is installed
+cargo test --locked --manifest-path osd/Cargo.toml
+```
+
+The Rust tests do not require Quickshell or Niri. Live Wayland OSD tests are
+opt-in because they create a real layer-shell surface:
+
+```sh
+OSD_LIVE_TESTS=1 cargo test --locked --manifest-path osd/Cargo.toml --test live -- --test-threads=1
+OSD_LIVE_TESTS=1 cargo test --locked --manifest-path osd/Cargo.toml --test live stress_200 -- --ignored --test-threads=1
+```
+
+Quickshell has no automated test target in this repository. Validate QML changes
+by running `qs -c topbar` in a Wayland session and checking `qs log -c topbar`.
+
+`make clean` runs `cargo clean` for the `osd` crate. It never removes installed
+binaries, user configuration, or source files.
+
+### Repository layout
+
+```text
+osd/                          Native Rust OSD crate
+shell/topbar/                 Quickshell top bar (shell, modules, services)
+niri/                         Niri configuration and the layout OSD helper
+core/                         Shared schemas/session scripts (currently reserved)
+scripts/install-file.sh       Conflict-safe symlink helper used by make install
+docs/architecture.md          Component boundaries, data flow, install layout
+Makefile                      Root build, test, install, and clean targets
+```
+
+### Conventions
+
+- Top-level directories follow domain boundaries: `osd/` (Rust),
+  `shell/topbar/` (Quickshell), `niri/` (compositor), and `core/` (shared).
+  `osd/`, `shell/topbar/`, and `niri/` are installed to XDG paths; `core/` is
+  repository-only.
+- The repository is the source of truth for the top bar and Niri modules.
+  Installed configuration files are symlinks; edits flow back to the checkout.
+- User-owned files are never replaced without an explicit `FORCE=1`.
+- Keep [`osd/config.example.yaml`](osd/config.example.yaml) in sync with the
+  defaults in `osd/src/config.rs` when adding or changing fields.
+- Build artifacts belong in `osd/target/` and are ignored by Git.
+
+## Design principles
 
 ### Important
 
-A component or feature is important if it serves a purpose that highly integrated into the overall system and absence of it makes the system feel incomplete
+A component or feature is important if it serves a purpose that is highly
+integrated into the overall system and its absence makes the system feel
+incomplete.
 
 ### Look-and-feel
 
-The system's look-and-feel ought to be a constant attribute of the system. Every part of the ui, every app, every feature, that is consistent with the overall system's look-and-feel has:
+The system's look-and-feel ought to be a constant attribute of the system.
+Every part of the UI, every app, and every feature that is consistent with the
+overall look-and-feel has:
+
 - A consistent visual language: typography, colors, shapes, feedback, motion.
-- A Guided workflow: the feature is meant to be easy to use and intuitive, having a clear path from "Problem" -> "Solution", always trying to hide the complexity from the user
-- A Live: controlled dynamism like motion, color differences, contrast, deviations from the standards that does feels brutal, but different, yet being noticeably part of something bigger.
+- A guided workflow: easy to use and intuitive, with a clear path from
+  "Problem" to "Solution", hiding complexity from the user.
+- A live quality: controlled dynamism such as motion, color differences,
+  contrast, and deviations from the standards that feel intentional, different,
+  yet noticeably part of something bigger.
 
 ### Component
 
-Every feature that is mounted into the system through sensorial signals (visual or sound) that is interactible and reactive is a component.
+Every feature that is mounted into the system through sensorial signals (visual
+or sound) that is interactable and reactive is a component.
