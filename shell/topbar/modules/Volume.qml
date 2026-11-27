@@ -1,12 +1,9 @@
 import Quickshell.Services.Pipewire
 import QtQuick
-import qs.components
 
-Row {
+Text {
     id: vol
     property var options: ({})
-
-    spacing: 6
 
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property real level: sink?.audio?.volume ?? 0
@@ -14,28 +11,12 @@ Row {
     readonly property real step: options.step ?? 0.05
     readonly property real maxLevel: options["max-volume"] ?? 1.0
 
+    // PipeWire nodes only expose audio properties while tracked
     PwObjectTracker { objects: vol.sink ? [vol.sink] : [] }
 
-    readonly property string iconName: {
-        if (muted || level <= 0.0) return "audio-volume-muted";
-        if (level < 0.33) return "audio-volume-low";
-        if (level < 0.66) return "audio-volume-medium";
-        return "audio-volume-high";
-    }
-
-    IconItem {
-        name: vol.iconName
-        size: 16
-        color: vol.muted ? "#888888" : "#cccccc"
-        fallbackText: "VOL"
-    }
-
-    Text {
-        anchors.verticalCenter: parent.verticalCenter
-        text: vol.muted ? "muted" : Math.round(vol.level * 100) + "%"
-        font.pixelSize: 13
-        color: vol.muted ? "#888888" : "#cccccc"
-    }
+    text: muted ? "VOL muted" : "VOL " + Math.round(level * 100) + "%"
+    font.pixelSize: 13
+    color: muted ? "#888888" : "#cccccc"
 
     MouseArea {
         anchors.fill: parent

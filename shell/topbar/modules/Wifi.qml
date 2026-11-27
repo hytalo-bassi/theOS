@@ -1,14 +1,10 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import qs.components
-import qs.services
 
-Row {
+Text {
     id: wifi
     property var options: ({})
-
-    spacing: 6
 
     property bool connected: false
     property string ssid: ""
@@ -17,32 +13,15 @@ Row {
     readonly property bool showSsid: options["show-ssid"] ?? true
     readonly property int intervalMs: (options.interval ?? 5) * 1000
 
-    readonly property string iconName: {
-        if (!connected) return "network-wireless-disconnected";
-        if (signal >= 90) return "network-wireless-signal-excellent";
-        if (signal >= 50) return "network-wireless-signal-good";
-        if (signal >= 25) return "network-wireless-signal-ok";
-        return "network-wireless-signal-weak";
-    }
-
-    IconItem {
-        name: wifi.iconName
-        size: 16
-        color: wifi.connected ? "#cccccc" : "#888888"
-        fallbackText: "WIFI"
-    }
-
-    Text {
-        anchors.verticalCenter: parent.verticalCenter
-        text: !connected ? "off"
-            : (showSsid && ssid !== "" ? ssid : signal + "%")
-        font.pixelSize: 13
-        color: wifi.connected ? "#cccccc" : "#888888"
-    }
+    text: !connected ? "WIFI off"
+        : (showSsid && ssid !== "" ? ssid + " " : "WIFI ") + signal + "%"
+    font.pixelSize: 13
+    color: connected ? "#cccccc" : "#888888"
 
     function parse(out) {
         let found = false;
         for (const line of out.split("\n")) {
+            // terse format: IN-USE:SIGNAL:SSID  (":" inside the SSID is escaped as "\:")
             const m = line.match(/^(\*| ):(\d+):(.*)$/);
             if (m && m[1] === "*") {
                 connected = true;
