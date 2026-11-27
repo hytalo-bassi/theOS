@@ -1,6 +1,7 @@
 import Quickshell
 import QtQuick
 import qs.services
+import qs.components
 
 Row {
     id: wn
@@ -22,7 +23,7 @@ Row {
     }
 
     // fallback glyph when there is no icon
-    Text {
+    StyledText {
         anchors.verticalCenter: parent.verticalCenter
         visible: wn.showIcon && !appIcon.visible
         text: "▣"
@@ -30,7 +31,7 @@ Row {
         font.pixelSize: 13
     }
 
-    Text {
+    StyledText {
         anchors.verticalCenter: parent.verticalCenter
         text: Niri.focusedTitle
         color: "#cccccc"

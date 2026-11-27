@@ -1,7 +1,8 @@
 import Quickshell.Services.UPower
 import QtQuick
+import qs.components
 
-Text {
+StyledText {
     id: bat
     property var options: ({})
 

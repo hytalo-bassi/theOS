@@ -1,7 +1,8 @@
 import QtQuick
 import Quickshell
+import qs.components
 
-Text {
+StyledText {
     property var options: ({})
 
     SystemClock { id: clock; precision: SystemClock.Minutes }

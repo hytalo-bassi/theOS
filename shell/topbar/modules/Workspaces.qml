@@ -1,5 +1,6 @@
 import QtQuick
 import qs.services
+import qs.components
 
 Row {
     id: ws
@@ -22,7 +23,7 @@ Row {
             color: modelData.is_focused ? "#d0d0d0"
                  : modelData.is_active  ? "#555555" : "transparent"
 
-            Text {
+            StyledText {
                 anchors.centerIn: parent
                 text: modelData.name ?? modelData.idx
                 font.pixelSize: 12

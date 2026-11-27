@@ -2,6 +2,10 @@ left:   [window-name]
 center: [workspaces]
 right:  [wifi, volume, battery, clock]
 
+bar:
+  height: 30
+  font: "FiraCode Nerd Font"
+
 modules:
   wifi:
     interval: 5

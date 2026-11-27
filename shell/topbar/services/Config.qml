@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import qs.services
 
 Singleton {
     id: root
@@ -14,6 +15,7 @@ Singleton {
     readonly property var center: data.center ?? []
     readonly property var right:  data.right  ?? []
     readonly property int barHeight: data.bar?.height ?? 30
+    readonly property string font: data.bar?.font ?? ""
 
     function optionsFor(name) { return data.modules?.[name] ?? ({}); }
 

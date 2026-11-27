@@ -1,7 +1,8 @@
 import Quickshell.Services.Pipewire
 import QtQuick
+import qs.components
 
-Text {
+StyledText {
     id: vol
     property var options: ({})
 
