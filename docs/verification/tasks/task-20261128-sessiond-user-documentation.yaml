@@ -1,0 +1,87 @@
+task:
+  id: task-20261128-sessiond-user-documentation
+  description: "Write the remaining sessiond user documentation: usage, use cases, CLI manual, concerns, limitations, and what the project is and is not"
+  source_paths:
+    - sessiond/README.md
+    - sessiond/docs/user-guide.md
+    - sessiond/docs/cli.md
+    - sessiond/docs/use-cases.md
+    - sessiond/docs/limitations.md
+    - sessiond/docs/technical-report.md
+  criteria:
+    - id: crit-cli-manual
+      description: "The CLI manual covers every implemented command and option"
+      expected_outcome: "The manual names all commands, global options, mutation options, and exit codes"
+      verification_method: "for s in 'get <path>' 'set <path> <value>' 'reset <path>' 'schema show <namespace>' 'config reload' 'config flush' 'status' 'watch [namespace]' 'help [command]' 'version' '--json' '--expected-revision' '--wait-durable' 'exit code 2'; do grep -F -- \"$s\" sessiond/docs/cli.md >/dev/null || exit 1; done && echo CLI_MANUAL_COMPLETE"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: CLI_MANUAL_COMPLETE
+
+    - id: crit-cli-behavior
+      description: "The documented CLI commands still pass their private-bus integration suite"
+      expected_outcome: "The complete CLI integration suite exits 0"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test cli_integration -- --test-threads=1"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-user-guide
+      description: "The user guide explains how sessiond is built, embedded, configured, and operated"
+      expected_outcome: "The guide covers embedding, file paths, layers, hot reload, and troubleshooting"
+      verification_method: "for s in 'StorePaths::from_environment' 'serve(paths)' 'config.yaml' 'defaults < user config < overrides' 'Phase 5 synchronization' 'Troubleshooting'; do grep -F \"$s\" sessiond/docs/user-guide.md >/dev/null || exit 1; done && echo USER_GUIDE_COMPLETE"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: USER_GUIDE_COMPLETE
+
+    - id: crit-use-cases
+      description: "Use cases explain supported workflows and identify the interface used"
+      expected_outcome: "The use-case guide covers user edits, runtime mutations, ownership, synchronization, and operations"
+      verification_method: "for s in 'Panel height' 'User YAML edit' 'Namespace owner' 'Revision-safe client' 'Operational check' 'D-Bus or library'; do grep -F \"$s\" sessiond/docs/use-cases.md >/dev/null || exit 1; done && echo USE_CASES_COMPLETE"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: USE_CASES_COMPLETE
+
+    - id: crit-limitations
+      description: "Concerns and limitations accurately describe what the program is and is not"
+      expected_outcome: "The limitations page covers missing daemon binary, rate-limit gap, deferred features, durability semantics, and measurement caveats"
+      verification_method: "for s in 'no daemon executable' 'per-client token-bucket rate limiting' 'state.*' 'Applied is not durable' 'debug-build' 'not hostile'; do grep -F \"$s\" sessiond/docs/limitations.md >/dev/null || exit 1; done && echo LIMITATIONS_COMPLETE"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LIMITATIONS_COMPLETE
+
+    - id: crit-readme-index
+      description: "README links every new user-facing manual"
+      expected_outcome: "README contains links to the user guide, CLI manual, use cases, limitations, and performance notes"
+      verification_method: "for f in docs/user-guide.md docs/cli.md docs/use-cases.md docs/limitations.md docs/performance.md; do grep -F \"$f\" sessiond/README.md >/dev/null || exit 1; done && echo README_INDEX_COMPLETE"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: README_INDEX_COMPLETE
+
+    - id: crit-no-regression
+      description: "Documentation changes do not change the Rust test suite"
+      expected_outcome: "The complete crate test suite exits 0 with one test thread"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml -- --test-threads=1"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"

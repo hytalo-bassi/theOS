@@ -1,0 +1,71 @@
+{
+  "task_id": "task-20261128-sessiond-dbus-daemon-docs",
+  "description": "Document the D-Bus API, standalone daemon, user start and stop procedures, testing, and application integration for theos-sessiond",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "modified_files": [
+    "Makefile",
+    "docs/enforcement.md",
+    "scripts/agent/test_enforcement.py",
+    "scripts/agent/verify.sh",
+    "shell/topbar/modules/Volume.qml",
+    "shell/topbar/modules/Wifi.qml"
+  ],
+  "timestamp": "2026-11-29T00:08:32Z",
+  "status": "VERIFIED COMPLETE",
+  "criteria": [
+    {
+      "id": "crit-application-integration",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-daemon-lifecycle",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-dbus-protocol",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-documentation-index",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-guide-sections",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-no-stale-claims",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-private-bus-smoke",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-shell-examples",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-user-operations",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    }
+  ]
+}

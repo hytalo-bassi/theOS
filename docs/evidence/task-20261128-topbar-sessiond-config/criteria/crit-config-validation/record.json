@@ -1,0 +1,31 @@
+{
+  "criterion_id": "crit-config-validation",
+  "task_id": "task-20261128-topbar-sessiond-config",
+  "command": "make check-config",
+  "exit_status": 0,
+  "stdout": "make[1]: Entering directory '/home/hymb/Documents/theOS'\nok: osd/config.example.yaml\nok: shell/topbar/config.yaml\nok: /home/hymb/Documents/theOS/scripts/install-file.sh\nok: scripts/migrate-topbar-config.sh\nok: scripts/agent/check-topbar-sessiond.sh\nok: niri/scripts/layout-switch-osd\nok: niri/config.kdl\nmake[1]: Leaving directory '/home/hymb/Documents/theOS'",
+  "stderr": "",
+  "timestamp": "2026-11-29T01:42:38Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "Makefile",
+      "README.md",
+      "docs/architecture.md",
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/config.yaml",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml",
+      "shell/topbar/services/Config.qml",
+      "shell/topbar/shell.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

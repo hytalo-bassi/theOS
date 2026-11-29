@@ -1,0 +1,13 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests/performance_integration.rs (sessiond/target/debug/build/theos-sessiond/b1a14f98c3abfc1d/out/performance_integration-b1a14f98c3abfc1d)
+
+running 1 test
+test service_meets_idle_and_latency_guardrails ... PERF startup_ms=68
+PERF snapshot_samples=200 snapshot_keys=72 snapshot_median_us=2253 snapshot_p95_us=2939 snapshot_max_us=3536
+PERF mutation_samples=100 mutation_median_us=2516 mutation_p95_us=3667
+PERF persistence_samples=40 persistence_median_us=3242 persistence_p95_us=4231 durable_overhead_pct=28
+PERF idle_cpu_pct=0.000 idle_rss_kb=13504 idle_writes=0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.12s
+

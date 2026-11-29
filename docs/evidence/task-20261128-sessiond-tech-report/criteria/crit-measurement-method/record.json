@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-measurement-method",
+  "task_id": "task-20261128-sessiond-tech-report",
+  "command": "python3 - <<'PY'\nfrom pathlib import Path\n\ntext = Path(\"sessiond/docs/technical-report.md\").read_text().lower()\nrequired = [\n    \"measurement methodology\",\n    \"idle cpu\",\n    \"vmrss\",\n    \"pss\",\n    \"hyperfine\",\n    \"dbus-broker\",\n    \"private session bus\",\n    \"snapshot latency\",\n    \"write count\",\n]\nmissing = [term for term in required if term not in text]\nprint(\"MEASUREMENT_METHOD_COMPLETE\" if not missing else \"MEASUREMENT_METHOD_MISSING=\" + \",\".join(missing))\nraise SystemExit(1 if missing else 0)\nPY",
+  "exit_status": 0,
+  "stdout": "MEASUREMENT_METHOD_COMPLETE",
+  "stderr": "",
+  "timestamp": "2026-11-28T19:13:28Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

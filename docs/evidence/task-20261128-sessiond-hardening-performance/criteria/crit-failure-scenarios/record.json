@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-failure-scenarios",
+  "task_id": "task-20261128-sessiond-hardening-performance",
+  "command": "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration failed_persistence_retries_with_backoff && cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration error_mapping_uses_stable_protocol_codes && cargo test --manifest-path sessiond/Cargo.toml --test hot_reload_integration invalid_yaml_keeps_active_configuration && cargo test --manifest-path sessiond/Cargo.toml --test hot_reload_integration watcher_failure_is_reported_and_recovered",
+  "exit_status": 0,
+  "stdout": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.62s\n     Running tests/persistence_integration.rs (sessiond/target/debug/build/theos-sessiond/32ed249c97332038/out/persistence_integration-32ed249c97332038)\n\nrunning 1 test\ntest failed_persistence_retries_with_backoff ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.01s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running tests/dbus_integration.rs (sessiond/target/debug/build/theos-sessiond/3f234ce5fec7a1eb/out/dbus_integration-3f234ce5fec7a1eb)\n\nrunning 1 test\ntest error_mapping_uses_stable_protocol_codes ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 1.35s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.68s\n     Running tests/hot_reload_integration.rs (sessiond/target/debug/build/theos-sessiond/c8d2db39e6e81418/out/hot_reload_integration-c8d2db39e6e81418)\n\nrunning 1 test\ntest invalid_yaml_keeps_active_configuration ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.48s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.43s\n     Running tests/hot_reload_integration.rs (sessiond/target/debug/build/theos-sessiond/c8d2db39e6e81418/out/hot_reload_integration-c8d2db39e6e81418)\n\nrunning 1 test\ntest watcher_failure_is_reported_and_recovered ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.35s",
+  "stderr": "",
+  "timestamp": "2026-11-28T22:47:51Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

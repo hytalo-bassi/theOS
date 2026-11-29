@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-user-guide",
+  "task_id": "task-20261128-sessiond-user-documentation",
+  "command": "for s in 'StorePaths::from_environment' 'serve(paths)' 'config.yaml' 'defaults < user config < overrides' 'Phase 5 synchronization' 'Troubleshooting'; do grep -F \"$s\" sessiond/docs/user-guide.md >/dev/null || exit 1; done && echo USER_GUIDE_COMPLETE",
+  "exit_status": 0,
+  "stdout": "USER_GUIDE_COMPLETE",
+  "stderr": "",
+  "timestamp": "2026-11-28T23:01:03Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

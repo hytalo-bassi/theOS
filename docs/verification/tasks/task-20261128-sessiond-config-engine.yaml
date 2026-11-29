@@ -1,0 +1,97 @@
+task:
+  id: task-20261128-sessiond-config-engine
+  description: "Implement the theos-sessiond configuration engine in-process without D-Bus"
+  source_paths:
+    - sessiond/Cargo.toml
+    - sessiond/Cargo.lock
+    - sessiond/src
+    - sessiond/tests
+    - sessiond/docs/technical-report.md
+  criteria:
+    - id: crit-library-tests
+      description: "The configuration engine library builds and all unit tests pass"
+      expected_outcome: "cargo test --lib exits 0 and reports ok"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --lib"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-integration-tests
+      description: "In-process engine integration tests pass"
+      expected_outcome: "cargo test --test engine_integration exits 0"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test engine_integration"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-value-and-layers
+      description: "Value bounds and layer precedence are verified by observable tests"
+      expected_outcome: "value, custom-key limit, and layer overlay tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --lib value_types_are_bounded_and_typed && cargo test --manifest-path sessiond/Cargo.toml --lib layer_overlay_respects_precedence && cargo test --manifest-path sessiond/Cargo.toml --lib custom_key_limits_are_enforced"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-schema-validation
+      description: "Schema model and validation behavior are verified"
+      expected_outcome: "schema validation tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --lib schema_validation_rejects_invalid_defaults_and_values && cargo test --manifest-path sessiond/Cargo.toml --lib pattern_validation_is_linear_time"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-ownership
+      description: "Ownership, disappearance, and dormant namespace behavior are verified"
+      expected_outcome: "ownership and dormant namespace tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --lib ownership_survives_program_disappearance && cargo test --manifest-path sessiond/Cargo.toml --lib dormant_namespace_values_are_not_served_or_writable"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-mutations-revisions
+      description: "Set, SetMany, Reset, and revision tracking are verified"
+      expected_outcome: "mutation, no-op, reset, SetMany, and revision-chain tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --lib set_and_no_op_behavior_are_correct && cargo test --manifest-path sessiond/Cargo.toml --lib reset_removes_override_and_reports_lower_value && cargo test --manifest-path sessiond/Cargo.toml --lib set_many_is_atomic_and_single_revision && cargo test --manifest-path sessiond/Cargo.toml --lib revision_chains_detect_namespace_changes"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-no-dbus
+      description: "The configuration engine has no D-Bus dependency or code"
+      expected_outcome: "No zbus/dbus references appear in Cargo.toml, src, or tests"
+      verification_method: "if grep -R -n -i -E 'zbus|dbus' sessiond/Cargo.toml sessiond/src sessiond/tests 2>/dev/null; then echo DBUS_REFERENCE_FOUND; exit 1; else echo NO_DBUS_REFERENCES; fi"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: NO_DBUS_REFERENCES
+
+    - id: crit-docs-updated
+      description: "The research report no longer claims that no Rust source exists"
+      expected_outcome: "The report notes that Phase 1 implementation is separate from the earlier research artifact"
+      verification_method: "grep -F 'Phase 1 implementation is tracked separately' sessiond/docs/technical-report.md && echo DOC_STATUS_UPDATED"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: DOC_STATUS_UPDATED

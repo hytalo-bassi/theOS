@@ -2,8 +2,10 @@
 #
 # Targets:
 #   make build          Build the Rust OSD in release mode
+#   make build-sessiond Build the standalone session daemon in release mode
 #   make test           Run Rust tests and validate configuration/scripts
 #   make install        Install the OSD binary and link the desktop configuration
+#   make install-sessiond Install the daemon, D-Bus activation file, and user unit
 #   make clean          Remove generated Rust build artifacts
 #   make check-config   Validate YAML, scripts, and Niri configuration only
 #   make help           Show this help
@@ -13,9 +15,12 @@
 #   make verify-enforcement  Run adversarial enforcement self-test
 #
 # Overrides:
-#   PREFIX=~/.local     Install prefix for the osd binary (default: $(HOME)/.local)
+#   PREFIX=~/.local     Install prefix for binaries (default: $(HOME)/.local)
 #   BINDIR=...          Binary directory (default: $(PREFIX)/bin)
 #   CONFIG_HOME=...     Configuration root (default: $XDG_CONFIG_HOME or ~/.config)
+#   DBUS_SERVICES_DIR   D-Bus session service directory (default: $XDG_DATA_HOME/dbus-1/services)
+#   SYSTEMD_USER_DIR    systemd user unit directory (default: $XDG_DATA_HOME/systemd/user)
+#   SCHEMA_DIR          shipped schema directory (default: $XDG_DATA_HOME/theos/schemas.d)
 #   FORCE=1             Back up conflicting configuration files and replace them
 #   CARGO=cargo         Cargo executable
 #   TASK_ID=...         Task ID for verify-task / verify-status targets
@@ -23,6 +28,7 @@
 SHELL := /bin/sh
 
 CARGO ?= cargo
+DESTDIR ?=
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 CONFIG_HOME ?= $(if $(XDG_CONFIG_HOME),$(XDG_CONFIG_HOME),$(HOME)/.config)
@@ -32,18 +38,28 @@ OSD_MANIFEST := osd/Cargo.toml
 OSD_BIN := osd/target/release/osd
 OSD_EXAMPLE := osd/config.example.yaml
 
+SESSIOND_MANIFEST := sessiond/Cargo.toml
+SESSIOND_INSTALL := sessiond/scripts/install.sh
+DATA_HOME ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)
+DBUS_SERVICES_DIR ?= $(DATA_HOME)/dbus-1/services
+SYSTEMD_USER_DIR ?= $(DATA_HOME)/systemd/user
+SCHEMA_DIR ?= $(DATA_HOME)/theos/schemas.d
+
 NIRI_SRC := niri
 QS_SRC := shell/topbar
 QS_DEST := $(CONFIG_HOME)/quickshell/topbar
 
 INSTALL_FILE := $(CURDIR)/scripts/install-file.sh
 
-.PHONY: all build test check-config install clean help
+.PHONY: all build build-sessiond test check-config install install-sessiond clean help
 
 all: build
 
 build:
 	$(CARGO) build --release --locked --manifest-path "$(OSD_MANIFEST)"
+
+build-sessiond:
+	$(CARGO) build --release --locked --manifest-path "$(SESSIOND_MANIFEST)"
 
 test: check-config
 	$(CARGO) test --locked --manifest-path "$(OSD_MANIFEST)"
@@ -56,6 +72,8 @@ check-config:
 	@yq -e '.' "$(OSD_EXAMPLE)" >/dev/null && echo "ok: $(OSD_EXAMPLE)"
 	@yq -e '.' "$(QS_SRC)/config.yaml" >/dev/null && echo "ok: $(QS_SRC)/config.yaml"
 	@sh -n "$(INSTALL_FILE)" && echo "ok: $(INSTALL_FILE)"
+	@sh -n scripts/migrate-topbar-config.sh && echo "ok: scripts/migrate-topbar-config.sh"
+	@sh -n scripts/agent/check-topbar-sessiond.sh && echo "ok: scripts/agent/check-topbar-sessiond.sh"
 	@if command -v bash >/dev/null 2>&1; then \
 		bash -n "$(NIRI_SRC)/scripts/layout-switch-osd" \
 			&& echo "ok: $(NIRI_SRC)/scripts/layout-switch-osd"; \
@@ -104,6 +122,17 @@ install: build
 		FORCE=$(FORCE) "$(INSTALL_FILE)" "$$src" "$(QS_DEST)/$$rel"; \
 	done < "$$tmp"
 
+install-sessiond: build-sessiond
+	BIN_SOURCE=sessiond/target/release \
+	DESTDIR="$(DESTDIR)" \
+	PREFIX="$(PREFIX)" \
+	BINDIR="$(BINDIR)" \
+	XDG_DATA_HOME="$(XDG_DATA_HOME)" \
+	DBUS_SERVICES_DIR="$(DBUS_SERVICES_DIR)" \
+	SYSTEMD_USER_DIR="$(SYSTEMD_USER_DIR)" \
+	SCHEMA_DIR="$(SCHEMA_DIR)" \
+	sh "$(SESSIOND_INSTALL)"
+
 clean:
 	$(CARGO) clean --manifest-path "$(OSD_MANIFEST)"
 
@@ -115,8 +144,10 @@ help:
 		'' \
 		'Targets:' \
 		'  build         Build the Rust OSD in release mode' \
+		'  build-sessiond Build the standalone session daemon in release mode' \
 		'  test          Run Rust tests and validate configuration/scripts' \
 		'  install       Install the OSD binary and link desktop configuration' \
+		'  install-sessiond Install daemon, D-Bus activation file, and user unit' \
 		'  clean         Remove generated Rust build artifacts' \
 		'  check-config  Validate YAML, scripts, and Niri configuration only' \
 		'  help          Show this help' \
@@ -126,10 +157,14 @@ help:
 		'  verify-enforcement Run adversarial enforcement self-test' \
 		'' \
 		'Variables:' \
-		'  PREFIX        Install prefix for the osd binary (default: $$HOME/.local)' \
+		'  PREFIX        Install prefix for binaries (default: $$HOME/.local)' \
 		'  BINDIR        Binary directory (default: $$PREFIX/bin)' \
 		'  CONFIG_HOME   Configuration root (default: $$XDG_CONFIG_HOME or $$HOME/.config)' \
+		'  DBUS_SERVICES_DIR D-Bus session service directory' \
+		'  SYSTEMD_USER_DIR  systemd user unit directory' \
+		'  SCHEMA_DIR    Shipped schema directory' \
 		'  FORCE=1       Back up conflicting configuration files and replace them' \
+		'  DESTDIR       Stage installation under this prefix' \
 		'  CARGO         Cargo executable (default: cargo)' \
 		'  TASK_ID       Task ID for verify-task / verify-status targets'
 

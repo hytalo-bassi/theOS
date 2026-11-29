@@ -1,0 +1,109 @@
+task:
+  id: task-20261128-sessiond-schema-lifecycle
+  description: "Implement Phase 6 schema registry lifecycle including registration, ownership, re-registration, namespace states, migration, custom keys and schema persistence"
+  source_paths:
+    - sessiond/Cargo.toml
+    - sessiond/Cargo.lock
+    - sessiond/src
+    - sessiond/tests
+    - sessiond/README.md
+    - sessiond/docs/technical-report.md
+  criteria:
+    - id: crit-registration-and-ownership
+      description: "Registry enforces stable program IDs, owner matching, extension namespaces, version rules and bounded namespace count"
+      expected_outcome: "Registry unit tests pass for ownership, version and limit rules"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --lib registry::tests"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-migration-and-custom-keys
+      description: "Schema upgrades migrate renames and defaults in one revision, drop invalid stored values, and enforce custom-key limits and reset removal"
+      expected_outcome: "Engine unit tests pass for migration, dormant discovery, custom-key count boundaries and reset"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --lib engine::tests"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-namespace-states
+      description: "Dormant namespaces are reported in meta.namespaces, hidden from reads and activated by owner registration"
+      expected_outcome: "Private-bus D-Bus test observes dormant state, rejected writes, registration and served values"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration dormant_namespaces_are_reported_and_become_active_on_registration"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-presence-and-metadata-signals
+      description: "Startup reconciles owners already on the bus and lifecycle changes emit revision-neutral meta ConfigChanged events"
+      expected_outcome: "Private-bus test observes active startup status and a meta.namespaces change signal after name release"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration startup_presence_is_reconciled_and_metadata_changes_are_announced && cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration reload_commits_user_and_system_changes_in_one_revision"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-schema-persistence
+      description: "Registered schemas are written durably, survive daemon restart with an absent owner, and corrupt schemas leave namespaces dormant"
+      expected_outcome: "Persistence integration tests pass for immediate schema writes, restart recovery and corrupt-schema handling"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration schema_registration_writes_file_immediately && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration registered_schema_survives_restart_without_owner_presence && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration corrupt_schema_keeps_namespace_dormant_and_values_preserved"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-coverage
+      description: "The complete suite reaches at least 90 percent line coverage in deterministic serial execution"
+      expected_outcome: "cargo llvm-cov with one test thread reports total line coverage of at least 90 percent"
+      verification_method: "cargo llvm-cov --manifest-path sessiond/Cargo.toml --all-targets --fail-under-lines 90 --summary-only -- --test-threads=1"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "pass"
+
+    - id: crit-earlier-phase-regression
+      description: "All earlier phase tests remain part of the same full Rust suite"
+      expected_outcome: "The complete crate test suite exits 0"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-build-quality
+      description: "Formatting, linting and dependency policy checks pass"
+      expected_outcome: "rustfmt and clippy -D warnings pass; zbus still does not enable Tokio"
+      verification_method: "cargo fmt --manifest-path sessiond/Cargo.toml --all -- --check && cargo clippy --manifest-path sessiond/Cargo.toml --all-targets -- -D warnings && if cargo tree --manifest-path sessiond/Cargo.toml -e normal | grep -E '^.*tokio v'; then echo TOKIO_FOUND; exit 1; else echo NO_TOKIO_DEPENDENCY; fi"
+      evidence_type: build
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: NO_TOKIO_DEPENDENCY
+
+    - id: crit-docs-updated
+      description: "Documentation records Phase 6 lifecycle behavior and limitations"
+      expected_outcome: "README and technical report describe the implemented schema registry lifecycle"
+      verification_method: "grep -F 'Phase 6 schema registry lifecycle is implemented' sessiond/README.md && grep -F 'Phase 6 schema registry lifecycle is implemented' sessiond/docs/technical-report.md && echo SCHEMA_LIFECYCLE_DOCS_UPDATED"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "SCHEMA_LIFECYCLE_DOCS_UPDATED"

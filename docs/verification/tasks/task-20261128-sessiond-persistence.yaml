@@ -1,0 +1,99 @@
+task:
+  id: task-20261128-sessiond-persistence
+  description: "Implement Phase 2 persistence and durability for the theos-sessiond in-process engine"
+  source_paths:
+    - sessiond/Cargo.toml
+    - sessiond/Cargo.lock
+    - sessiond/src
+    - sessiond/tests
+    - sessiond/docs/technical-report.md
+    - sessiond/docs/architecture.md
+    - sessiond/README.md
+  criteria:
+    - id: crit-yaml-policy
+      description: "User YAML is parsed with strict YAML 1.2 core policy and bounded input"
+      expected_outcome: "Core typing, duplicate-key, anchor/alias, tag, depth, size and malformed-input tests pass without panics"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration yaml_core_schema_keeps_yes_and_on_as_strings && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration yaml_policy_rejects_unsafe_documents"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-atomic-writes
+      description: "Persistence replaces files atomically and never claims unflushed durability"
+      expected_outcome: "Atomic write, file mode, stale temporary file and applied-before-durable tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration atomic_write_keeps_old_file_and_cleans_stale_temp && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration mutations_are_applied_before_they_are_durable"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-coalescing-flush
+      description: "Writes are coalesced, unchanged bytes are skipped, and Flush reports durability"
+      expected_outcome: "Debounce, maximum wait, no-op skip, immediate Flush and retry tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration coalescing_writes_latest_bytes_and_skips_unchanged_writes && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration flush_bypasses_debounce_and_reports_durable_revision && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration failed_persistence_retries_with_backoff"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-recovery
+      description: "Startup recovery preserves files and drops only invalid data"
+      expected_outcome: "Schema ordering, corrupt quarantine, newer-version protection, dormant preservation and foreign-copy tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration recovery_loads_schemas_overrides_and_yaml_in_order && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration corrupt_overrides_are_quarantined && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration newer_schema_version_disables_persistence && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration dormant_values_are_preserved_but_not_served && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration foreign_override_edits_are_copied_aside"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-crash-and-rapid-mutations
+      description: "Crash windows and rapid mutations recover without false durability"
+      expected_outcome: "Restart, partial temporary file, schema registration and rapid mutation tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration restart_after_unpersisted_mutation_recovers_disk_state && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration schema_registration_writes_file_immediately && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration concurrent_mutations_coalesce_to_latest_state"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-phase-one-regression
+      description: "All Phase 1 engine behavior still passes through the Rust suite"
+      expected_outcome: "The full crate test suite, including the Phase 1 integration test, exits 0"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-static-checks
+      description: "Formatting and lint checks pass and no D-Bus code was introduced"
+      expected_outcome: "rustfmt check and clippy -D warnings pass; no zbus/dbus references appear in the crate"
+      verification_method: "cargo fmt --manifest-path sessiond/Cargo.toml --all -- --check && cargo clippy --manifest-path sessiond/Cargo.toml --all-targets -- -D warnings && if grep -R -n -i -E 'zbus|dbus' sessiond/Cargo.toml sessiond/src sessiond/tests 2>/dev/null; then echo DBUS_REFERENCE_FOUND; exit 1; else echo NO_DBUS_REFERENCES; fi"
+      evidence_type: build
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: NO_DBUS_REFERENCES
+
+    - id: crit-docs-updated
+      description: "Documentation records the Phase 2 implementation status"
+      expected_outcome: "The technical report notes that Phase 2 persistence is implemented separately from the research artifact"
+      verification_method: "grep -F 'Phase 2 persistence is tracked separately' sessiond/docs/technical-report.md && echo DOC_STATUS_UPDATED"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: DOC_STATUS_UPDATED

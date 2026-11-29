@@ -1,0 +1,10 @@
+task-20261128-sessiond-dbus/crit-protocol-shape/crit-protocol-shape: pass
+task-20261128-sessiond-dbus/crit-snapshot-retrieval/crit-snapshot-retrieval: pass
+task-20261128-sessiond-dbus/crit-mutations-signals/crit-mutations-signals: pass
+task-20261128-sessiond-dbus/crit-registry-ownership/crit-registry-ownership: pass
+task-20261128-sessiond-dbus/crit-error-mapping/crit-error-mapping: pass
+task-20261128-sessiond-dbus/crit-durability-api/crit-durability-api: pass
+task-20261128-sessiond-dbus/crit-earlier-phase-regression/crit-earlier-phase-regression: pass
+task-20261128-sessiond-dbus/crit-build-quality/crit-build-quality: pass
+task-20261128-sessiond-dbus/crit-docs-updated/crit-docs-updated: pass
+STATUS: VERIFIED COMPLETE

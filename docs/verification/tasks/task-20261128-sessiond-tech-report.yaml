@@ -1,0 +1,190 @@
+task:
+  id: task-20261128-sessiond-tech-report
+  description: "Produce and verify a technical research report and implementation plan for theos-sessiond without writing daemon code"
+  source_paths:
+    - sessiond/docs/technical-report.md
+    - sessiond/docs/architecture.md
+  criteria:
+    - id: crit-report-present
+      description: "A non-empty technical report exists with the expected title"
+      expected_outcome: "The report file exists, is non-empty, and starts with the expected title"
+      verification_method: "test -s sessiond/docs/technical-report.md && grep -q '^# Theos Session Manager — Technical Report' sessiond/docs/technical-report.md && printf 'REPORT_PRESENT\\n'"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: REPORT_PRESENT
+
+    - id: crit-architecture-mapping
+      description: "The report maps every architecture section §1 through §24"
+      expected_outcome: "Every section reference §1..§24 appears in the report"
+      verification_method: |
+        python3 - <<'PY'
+        import re
+        from pathlib import Path
+
+        text = Path("sessiond/docs/technical-report.md").read_text()
+        missing = [n for n in range(1, 25) if not re.search(r"(?<!\d)§%d(?!\d)" % n, text)]
+        print("ARCH_MAP_COMPLETE" if not missing else "ARCH_MAP_MISSING=" + ",".join(map(str, missing)))
+        raise SystemExit(1 if missing else 0)
+        PY
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: ARCH_MAP_COMPLETE
+
+    - id: crit-invariants-risks
+      description: "The report covers architectural invariants, enforcement points, and risks"
+      expected_outcome: "All required invariant terms and a risks section are present"
+      verification_method: |
+        python3 - <<'PY'
+        from pathlib import Path
+
+        text = Path("sessiond/docs/technical-report.md").read_text().lower()
+        required = [
+            "canonical authority",
+            "clients do not parse",
+            "daemon never writes",
+            "invalid reload",
+            "setmany",
+            "no-op",
+            "ownership",
+            "dormant",
+            "resynchron",
+            "durable",
+            "slow client",
+            "resource limit",
+            "native d-bus",
+            "no polling",
+            "risks and mitigations",
+        ]
+        missing = [term for term in required if term not in text]
+        print("INVARIANTS_COMPLETE" if not missing else "INVARIANTS_MISSING=" + ",".join(missing))
+        raise SystemExit(1 if missing else 0)
+        PY
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: INVARIANTS_COMPLETE
+
+    - id: crit-dependency-matrix
+      description: "The report contains a dependency matrix with rationale and rejected alternatives"
+      expected_outcome: "Required crate versions and rejected alternatives are documented"
+      verification_method: |
+        python3 - <<'PY'
+        from pathlib import Path
+
+        text = Path("sessiond/docs/technical-report.md").read_text()
+        required = [
+            "zbus 6.5.0",
+            "serde-saphyr 2.2.0",
+            "yaml-rust2 0.13.2",
+            "notify 9.0.0",
+            "clap 4.6.10",
+            "serde_yaml",
+            "serde_yml",
+            "Rejected alternatives",
+        ]
+        missing = [term for term in required if term not in text]
+        print("DEPENDENCY_MATRIX_COMPLETE" if not missing else "DEPENDENCY_MATRIX_MISSING=" + ",".join(missing))
+        raise SystemExit(1 if missing else 0)
+        PY
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: DEPENDENCY_MATRIX_COMPLETE
+
+    - id: crit-quickshell-evidence
+      description: "The report resolves Quickshell feasibility with local evidence and fallback options"
+      expected_outcome: "Probe output, installed version, Phase 0, C++ plugin, and theosctl watch --json are documented"
+      verification_method: |
+        python3 - <<'PY'
+        from pathlib import Path
+
+        text = Path("sessiond/docs/technical-report.md").read_text()
+        required = [
+            "Qt.dbusCall=undefined",
+            "Quickshell 0.3.2",
+            "Phase 0",
+            "C++ plugin",
+            "theosctl watch --json",
+        ]
+        missing = [term for term in required if term not in text]
+        print("QUICKSHELL_EVIDENCE_COMPLETE" if not missing else "QUICKSHELL_EVIDENCE_MISSING=" + ",".join(missing))
+        raise SystemExit(1 if missing else 0)
+        PY
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: QUICKSHELL_EVIDENCE_COMPLETE
+
+    - id: crit-measurement-method
+      description: "The report defines criterion-level CPU, memory, startup, IPC, and write measurement methods"
+      expected_outcome: "Measurement tools, metrics, and bus-limit checks are documented"
+      verification_method: |
+        python3 - <<'PY'
+        from pathlib import Path
+
+        text = Path("sessiond/docs/technical-report.md").read_text().lower()
+        required = [
+            "measurement methodology",
+            "idle cpu",
+            "vmrss",
+            "pss",
+            "hyperfine",
+            "dbus-broker",
+            "private session bus",
+            "snapshot latency",
+            "write count",
+        ]
+        missing = [term for term in required if term not in text]
+        print("MEASUREMENT_METHOD_COMPLETE" if not missing else "MEASUREMENT_METHOD_MISSING=" + ",".join(missing))
+        raise SystemExit(1 if missing else 0)
+        PY
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: MEASUREMENT_METHOD_COMPLETE
+
+    - id: crit-plan-and-tests
+      description: "The report includes module structure, testing strategy, and the architecture roadmap"
+      expected_outcome: "Module boundaries, tests, and phases 0 through 9 are documented"
+      verification_method: |
+        python3 - <<'PY'
+        from pathlib import Path
+
+        text = Path("sessiond/docs/technical-report.md").read_text()
+        required = ["Module structure", "Testing strategy", "Staged roadmap"]
+        required += ["Phase %d" % n for n in range(10)]
+        missing = [term for term in required if term not in text]
+        print("PLAN_COMPLETE" if not missing else "PLAN_MISSING=" + ",".join(missing))
+        raise SystemExit(1 if missing else 0)
+        PY
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: PLAN_COMPLETE
+
+    - id: crit-no-daemon-code
+      description: "No Rust daemon source or Cargo manifests were added under sessiond"
+      expected_outcome: "sessiond contains no .rs files, Cargo manifests, lockfiles, or target directory"
+      verification_method: "if find sessiond -type f \\( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' \\) -print -quit | grep -q . || [ -d sessiond/target ]; then echo DAEMON_CODE_FOUND; exit 1; else echo NO_DAEMON_CODE; fi"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: NO_DAEMON_CODE

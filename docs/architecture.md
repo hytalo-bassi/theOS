@@ -1,15 +1,17 @@
 # Architecture
 
-theOS is a thin integration layer around three independent programs. There is
-no supervisor daemon, no central settings service, and no shared rendering
-toolkit. Each program owns one concern and communicates through Wayland,
-Niri's IPC, or a small Unix socket.
+theOS is a thin integration layer around independent programs. There is no
+supervisor daemon and no shared rendering toolkit. `theos-sessiond` is an
+optional canonical settings service for the top bar; Niri and `osd` continue to
+own their own configuration. Each program owns one concern and communicates
+through Wayland, Niri's IPC, D-Bus, or a small Unix socket.
 
 ## Repository domains
 
 | Directory | Domain |
 | --- | --- |
 | `osd/` | Rust OSD crate |
+| `sessiond/` | Optional canonical configuration service |
 | `shell/topbar/` | Quickshell top bar |
 | `niri/` | Niri configuration and layout helper |
 | `core/` | Shared schemas/session scripts; currently reserved |
@@ -23,6 +25,7 @@ Niri's IPC, or a small Unix socket.
 | **Niri** | Window and column management, workspaces, outputs, input, keybinds, layer-shell hosting | Top-bar rendering, OSD rendering |
 | **Quickshell top bar** | Persistent UI, module layout, Niri state mirror, top-bar IPC | Window management, OSD lifecycle |
 | **`osd`** | Transient keyboard-layout overlay, its renderer, its IPC singleton | Persistent UI, Niri state, notifications other than keyboard layout |
+| **`theos-sessiond`** | Canonical configuration in the `config.quickshell_topbar` namespace | Rendering, module config ownership, Niri state |
 | **Makefile / install helper** | Build, test, and user-local installation | Runtime supervision |
 
 ## Data flow
@@ -56,7 +59,11 @@ update and exits when the panel has faded out. There is no idle daemon.
 Niri startup
   -> qs -n -d -c topbar
        -> ~/.config/quickshell/topbar/shell.qml
-            -> services/Config.qml  (yq parses config.yaml)
+            -> services/Config.qml  (reads configuration.source)
+                 -> manual:    yq parses the local config.yaml
+                 -> sessiond:  services/SessionConfig.qml
+                      -> busctl GetSnapshot (initial canonical state)
+                      -> theosctl watch --json (ConfigChanged events)
             -> services/Niri.qml    (niri msg --json event-stream)
             -> components/Section.qml + components/Slot.qml
             -> modules/*.qml        (loaded by kebab-case name)
@@ -67,13 +74,20 @@ the full-width window state used for auto-hide. User actions call
 `niri msg action ...` through `Quickshell.execDetached`. The top bar never
 modifies Niri state directly.
 
-`Config.qml` resolves its file in this order:
+`Config.qml` resolves the selector file in this order:
 
 1. `$TOPBAR_CONFIG`, if set.
 2. `Quickshell.shellDir + "/config.yaml"` (normally
    `~/.config/quickshell/topbar/config.yaml`).
 
-It watches the file and re-parses it with `yq -o=json` when it changes.
+`configuration.source` selects `sessiond` (the default when absent) or
+`manual`. The file is watched so a mode change takes effect without restarting
+Quickshell. In manual mode only this file is parsed with `yq -o=json`. In
+sessiond mode this file is used only for the selector; canonical values come
+from the D-Bus API and local values are never treated as fallback data. A change
+to an unreadable or unsupported selector resolves back to sessiond, so local
+values from a previous manual session cannot remain authoritative. In manual
+mode the same watcher re-parses local values.
 
 `Slot.qml` converts a kebab-case module name (`window-name`) to a PascalCase QML
 file (`WindowName.qml`) under `modules/`. A missing module logs a warning
@@ -84,13 +98,38 @@ instead of crashing the bar.
 | File | Owner | Format | Alternate path |
 | --- | --- | --- | --- |
 | `~/.config/niri/config.kdl` and includes | Niri | KDL | `NIRI_CONFIG` / `niri -c` |
-| `~/.config/quickshell/topbar/config.yaml` | Quickshell top bar | YAML | `TOPBAR_CONFIG` |
+| `~/.config/quickshell/topbar/config.yaml` | Quickshell top bar (selector; manual source) | YAML | `TOPBAR_CONFIG` |
+| `config.quickshell_topbar` in `theos-sessiond` | Canonical top bar settings | D-Bus values + schema | `theosctl get/watch` |
 | `~/.config/osd/config.yaml` | `osd` | YAML | `osd --config PATH` |
 
-There is no global schema or synchronization daemon. A setting that affects
-multiple components must be changed in each component's file. This is a
-deliberate trade-off: it keeps startup fast and failure domains small, at the
-cost of not having one settings UI.
+There is no global settings UI and no cross-component schema: Niri and `osd`
+keep their own files. The top bar alone may delegate its settings to sessiond.
+Module-level options remain owned by their QML modules and are passed unchanged
+through `Config.optionsFor(name)`.
+
+### Sessiond mode failure policy
+
+Sessiond mode never falls back to local configuration values. Initial
+connection failure, service activation failure, invalid/incompatible canonical
+config, D-Bus disconnection, daemon restart, revision gaps, config update
+failure, and retry exhaustion are distinct status values exposed through
+`Config.status` and `qs ipc -c topbar call topbar status`. If either transport
+fails to start or does not become ready, a five-second timeout reports the
+initial connection failure instead of leaving the bar in an initializing state.
+While sessiond is unavailable, the bar renders with built-in defaults and
+retries with a bounded three-attempt policy. Valid canonical snapshots replace
+those defaults; invalid updates leave the last known-good canonical state
+active.
+
+`ConfigReloadFailed` is not delivered to watch clients. A rejected daemon-side
+reload leaves the active configuration unchanged, so the top bar does not see a
+failed reload as a value change.
+
+Migration from an existing local file is explicit and one-shot:
+`scripts/migrate-topbar-config.sh` reads the local config, calls `theosctl set`
+for mapped leaves, and reports unknown keys without editing the local file.
+The top bar itself never performs this transfer, so canonical values are not
+repeatedly overwritten from local state.
 
 ## Install layout
 
@@ -103,6 +142,12 @@ configuration directory.
 | `osd/config.example.yaml` | `~/.config/osd/config.yaml` | copy | copied if absent; kept unless `FORCE=1` |
 | `niri/**` | `~/.config/niri/**` | symlink | skipped unless `FORCE=1` |
 | `shell/topbar/**` | `~/.config/quickshell/topbar/**` | symlink | skipped unless `FORCE=1` |
+
+`make install-sessiond` additionally installs both daemon binaries, the D-Bus
+activation file, the systemd user unit, and
+`sessiond/schemas/config.quickshell_topbar.json` into
+`$XDG_DATA_HOME/theos/schemas.d/`. The generated service files start the daemon
+with `--system-schema-dir` pointing at that directory.
 
 `FORCE=1` moves an existing destination to
 `<destination>.bak.YYYYMMDD-HHMMSS` before replacing it. Re-running the install
@@ -128,6 +173,7 @@ make install PREFIX=/tmp/theos/.local CONFIG_HOME=/tmp/theos/.config
 | Configuration validation | `make check-config` | `yq`; `niri` for KDL validation |
 | Live OSD surface tests | `OSD_LIVE_TESTS=1 cargo test ... --test live` | A real Wayland session |
 | Top-bar validation | `qs -c topbar` and `qs log -c topbar` | Niri, Quickshell, `yq` |
+| Top-bar sessiond task | `make verify-task TASK_ID=task-20261128-topbar-sessiond-config` | Rust binaries, `dbus-daemon`, `yq`, `python3` |
 
 Rust tests never import or start Quickshell, and Quickshell has no automated
 test suite in this repository. This keeps the Rust test loop fast and prevents
@@ -138,8 +184,8 @@ socket.
 
 ## Design constraints
 
-- **Transient over daemonic.** `osd` exits when it is done. The only persistent
-  process is the Quickshell top bar, which the compositor starts.
+- **Transient over daemonic.** `osd` exits when it is done. The top bar runs
+  continuously; `theos-sessiond` is optional and can be activated on demand.
 - **Event-driven over polling.** The top bar consumes Niri's event stream. The
   Wi-Fi module is the exception: `nmcli` has no event stream here, so it polls
   on a configurable interval.
@@ -154,8 +200,12 @@ socket.
 
 ## Known limitations
 
-- The top bar requires `yq` at runtime. Without it, the configuration is not
-  parsed and the bar has no modules.
+- The top bar requires `yq` at runtime for the selector and manual mode. In
+  sessiond mode, missing `theosctl` or `busctl` renders built-in defaults with
+  an explicit error status and bounded retries.
+- Quickshell 0.3.2 has no generic QML D-Bus client module in this environment,
+  so the bridge uses `busctl --json=short` and `theosctl watch --json` rather
+  than direct QML D-Bus calls.
 - There is no shared icon store or theme engine. `osd` uses a built-in glyph or
   a configured PNG/SVG; the top bar uses `Quickshell.iconPath` for application
   icons and text labels for its modules.

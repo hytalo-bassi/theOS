@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-sync-state-machine",
+  "task_id": "task-20261128-sessiond-sync",
+  "command": "cargo test --manifest-path sessiond/Cargo.toml --lib sync::tests",
+  "exit_status": 0,
+  "stdout": "   Compiling theos-sessiond v0.1.0 (/home/hymb/Documents/theOS/sessiond)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.03s\n     Running unittests src/lib.rs (sessiond/target/debug/build/theos-sessiond/888c38f35b25409f/out/theos_sessiond-888c38f35b25409f)\n\nrunning 18 tests\ntest sync::tests::buffer_boundaries_are_enforced ... ok\ntest sync::tests::duplicate_events_do_not_change_state ... ok\ntest sync::tests::event_with_a_path_outside_its_namespace_is_rejected ... ok\ntest sync::tests::first_event_for_a_new_namespace_starts_at_zero ... ok\ntest sync::tests::instance_change_is_reported_without_mutating_state ... ok\ntest sync::tests::from_snapshot_rejects_an_undecodable_variant ... ok\ntest sync::tests::malformed_path_is_rejected ... ok\ntest sync::tests::malformed_variant_is_rejected_without_mutating_state ... ok\ntest sync::tests::decoder_distinguishes_config_owner_and_ignored_signals ... ok\ntest sync::tests::namespace_validation_accepts_empty_and_rejects_invalid ... ok\ntest sync::tests::queue_size_is_a_usable_bound ... ok\ntest sync::tests::removed_paths_are_deleted_and_reported ... ok\ntest sync::tests::retry_budget_boundaries_are_enforced ... ok\ntest sync::tests::revision_gap_is_reported_without_mutating_state ... ok\ntest sync::tests::snapshot_decodes_values_and_revisions ... ok\ntest sync::tests::unrelated_namespace_event_does_not_invalidate_other_chains ... ok\ntest sync::tests::schema_wire_map_can_be_used_as_change_payload ... ok\ntest sync::tests::valid_event_advances_only_its_namespace ... ok\n\ntest result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 57 filtered out; finished in 0.01s",
+  "stderr": "",
+  "timestamp": "2026-11-28T19:06:51Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

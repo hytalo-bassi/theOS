@@ -12,6 +12,7 @@ configuration and tooling layer around three independent projects:
 | **Niri** | Scrollable-tiling Wayland compositor: windows, workspaces, input, outputs, keybinds | `~/.config/niri/*.kdl` |
 | **Quickshell** | Persistent, reactive UI: the top bar | `~/.config/quickshell/topbar/config.yaml` and QML |
 | **osd** | Transient native Wayland on-screen display for keyboard-layout changes | `~/.config/osd/config.yaml` |
+| **theos-sessiond** | Optional canonical configuration authority for the top bar | `$XDG_CONFIG_HOME/theos/config.yaml` |
 
 The repository is organized by domain: `osd/` for the Rust crate,
 `shell/topbar/` for Quickshell, `niri/` for compositor configuration, and
@@ -30,7 +31,10 @@ Niri (Wayland compositor)
  ├─ startup ──> qs -n -d -c topbar
  │                 ├─ niri msg --json event-stream  (state)
  │                 ├─ niri msg action ...           (commands)
- │                 └─ ~/.config/quickshell/topbar/config.yaml (yq)
+ │                 └─ configuration.source selector
+ │                      ├─ manual: topbar config.yaml (yq only)
+ │                      └─ sessiond: D-Bus GetSnapshot + ConfigChanged watch
+ ├─ sessiond ──> org.theos.Session1 (canonical config.quickshell_topbar)
  └─ owns windows, workspaces, outputs, input
 ```
 
@@ -45,9 +49,11 @@ The boundaries are intentional:
   layer-shell server; later invocations send content over
   `$XDG_RUNTIME_DIR/osd/osd.sock` and exit. It does not poll Niri and leaves no
   idle daemon behind.
-- **There is no central configuration daemon or shared icon store.** Each
-  component owns its configuration format and rendering path. This keeps the
-  system small and avoids a mandatory background service.
+- **sessiond is an optional canonical authority, not a mandatory daemon.** The
+  top bar can use it for one canonical configuration source, or stay fully
+  local. Niri and `osd` continue to own their own configuration.
+- **There is no shared icon store.** Colors remain local to QML modules in this
+  task; `accent` and `foreground` are intentionally deferred.
 
 See [`docs/architecture.md`](docs/architecture.md) for data flow, install
 layout, testing boundaries, and design constraints. OSD internals (IPC
@@ -61,7 +67,9 @@ security, renderer, animation, performance) are documented in
 - **Niri** with `zwlr_layer_shell_v1` support. Tested with Niri 26.04.
 - **Quickshell**. Tested with Quickshell 0.3.2.
 - **`yq`** (mikefarah v4; the Arch package is `go-yq`). The top bar uses it to
-  parse `config.yaml`.
+  parse the local source selector and manual-mode `config.yaml`.
+- For **sessiond mode**: `theos-sessiond`, `theosctl`, `busctl`, and a D-Bus
+  session bus. `make install-sessiond` installs the daemon and client.
 - **Rust 1.80 or newer** and Cargo.
 - **Wayland, Cairo, Pango, fontconfig**, `pkg-config`, and at least one font.
 - A valid **`XDG_RUNTIME_DIR`** (provided by a normal Wayland session).
@@ -139,6 +147,17 @@ Make sure the binary directory is in `PATH`:
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
+To use sessiond mode, install the optional service as well:
+
+```sh
+make install-sessiond
+```
+
+This installs `theos-sessiond`, `theosctl`, the D-Bus activation file, the
+systemd user unit, and the topbar schema at
+`$XDG_DATA_HOME/theos/schemas.d/config.quickshell_topbar.json`. Reload the
+session bus and run `systemctl --user daemon-reload` afterward.
+
 ### Start and verify
 
 Niri reads `~/.config/niri/config.kdl`; the included `startup.kdl` starts the
@@ -171,15 +190,24 @@ switches the layout and shows the OSD.
 
 ### Customize
 
-- **Top bar layout and modules** — edit
-  `~/.config/quickshell/topbar/config.yaml`. The `left`, `center`, and `right`
-  lists contain module names; `modules.<name>` contains per-module options.
-  Available modules are `window-name`, `workspaces`, `wifi`, `volume`,
-  `battery`, and `clock`.
+- **Top bar configuration source** — set `configuration.source` in
+  `~/.config/quickshell/topbar/config.yaml` to either `sessiond` or `manual`.
+  An absent value defaults to `sessiond`. The selector is read from the local
+  file in both modes; no other local value is authoritative in sessiond mode.
+  - **sessiond** — the canonical namespace is `config.quickshell_topbar`. The
+    top bar reads a D-Bus `GetSnapshot`, follows `ConfigChanged` events, and
+    hot-reloads validated revisions. It never writes the local config file.
+    Before switching an existing install, run the one-shot migration:
+    `sh scripts/migrate-topbar-config.sh`. Unsupported or incompatible local
+    keys are reported and are not silently transferred.
+  - **manual** — only the local `config.yaml` is read and it is still watched
+    for changes. No sessiond process, subscription, or D-Bus hot reload is
+    started; the local file is never migrated or modified by the top bar.
   - Set `TOPBAR_CONFIG=/path/to/config.yaml` before starting Quickshell to use
-    an alternate configuration file.
+    an alternate selector/config file.
   - To add a module, create `modules/MyModule.qml` with a
     `property var options: ({})` and reference `my-module` in the layout.
+    Module-level options remain module-owned; no module config was redesigned.
 - **OSD appearance** — edit `~/.config/osd/config.yaml`. Every field is
   optional; see [`osd/config.example.yaml`](osd/config.example.yaml) and
   [`osd/README.md`](osd/README.md). Use `osd --config PATH ...` for an alternate
@@ -216,6 +244,12 @@ entry into your own configuration, or back up and replace your files with
 - **The top bar appears empty** — the configuration was not parsed. Check
   `yq -o=json '.' ~/.config/quickshell/topbar/config.yaml` and any
   `TOPBAR_CONFIG` override.
+- **`qs ipc -c topbar call topbar status` reports a sessiond error** — the
+  status after `config=` distinguishes initial connection failure, activation
+  failure, invalid/incompatible config, D-Bus disconnection, daemon restart,
+  revision gaps, config update failure, and retry exhaustion. In sessiond mode
+  the bar uses built-in defaults plus bounded retries; it never falls back to
+  the local config values.
 - **A module has no data** — install the corresponding service: `nmcli` for
   Wi-Fi, UPower for battery, PipeWire for volume. Modules fail independently.
 - **`make install` prints `skip:` or `keep:`** — an existing file was
@@ -233,8 +267,10 @@ entry into your own configuration, or back up and replace your files with
 | `make test` | Validate YAML, scripts, and Niri config, then run the Rust tests |
 | `make check-config` | Run only the configuration and script validation |
 | `make install` | Install the binary and link the desktop configuration |
+| `make install-sessiond` | Install sessiond, its activation files, and the topbar schema |
 | `make clean` | Remove Rust build artifacts |
 | `make help` | Show targets and variables |
+| `make verify-task TASK_ID=...` | Run criterion-level verification with evidence |
 
 `make build` delegates to:
 

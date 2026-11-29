@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-optimization-recorded",
+  "task_id": "task-20261128-sessiond-hardening-performance",
+  "command": "grep -F 'snapshot p95 fell from 6060 \u00b5s to 2763 \u00b5s' sessiond/docs/performance.md && grep -F 'struct SnapshotCache' sessiond/src/dbus/service.rs && echo SNAPSHOT_OPTIMIZATION_RECORDED",
+  "exit_status": 0,
+  "stdout": "The snapshot p95 fell from 6060 \u00b5s to 2763 \u00b5s. The cache adds a bounded second\nstruct SnapshotCache {\nSNAPSHOT_OPTIMIZATION_RECORDED",
+  "stderr": "",
+  "timestamp": "2026-11-28T22:48:24Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

@@ -1,0 +1,110 @@
+task:
+  id: task-20261128-sessiond-hardening-performance
+  description: "Harden failure and resource-limit handling, benchmark snapshots, measure runtime costs, and optimize the measured snapshot bottleneck"
+  source_paths:
+    - sessiond/Cargo.toml
+    - sessiond/Cargo.lock
+    - sessiond/src
+    - sessiond/tests
+    - sessiond/README.md
+    - sessiond/docs/technical-report.md
+    - sessiond/docs/performance.md
+  criteria:
+    - id: crit-failure-scenarios
+      description: "Failure scenarios preserve correct state and expose stable public errors"
+      expected_outcome: "Persistence retry, error mapping, invalid reload, and watcher recovery tests all pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration failed_persistence_retries_with_backoff && cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration error_mapping_uses_stable_protocol_codes && cargo test --manifest-path sessiond/Cargo.toml --test hot_reload_integration invalid_yaml_keeps_active_configuration && cargo test --manifest-path sessiond/Cargo.toml --test hot_reload_integration watcher_failure_is_reported_and_recovered"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-resource-limits
+      description: "Resource limits reject oversized payloads, filters, files, and queue overflow"
+      expected_outcome: "Bounded request, snapshot filter, command queue, YAML, and error-mapping tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --lib dbus::tests::oversized_payloads_are_rejected_before_conversion && cargo test --manifest-path sessiond/Cargo.toml --lib dbus::tests::oversized_snapshot_filters_are_rejected && cargo test --manifest-path sessiond/Cargo.toml --lib dbus::service::hardening_tests && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration yaml_policy_rejects_unsafe_documents && cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration error_mapping_uses_stable_protocol_codes"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-snapshot-cache-correctness
+      description: "Cached snapshots remain correct after mutation, reset, and reload"
+      expected_outcome: "Unit and private-bus tests confirm selective invalidation and observable snapshot updates"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --lib dbus::service::hardening_tests::snapshot_cache_only_caches_known_namespaces && cargo test --manifest-path sessiond/Cargo.toml --test hardening_integration cached_snapshots_reflect_mutations_and_reloads"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-performance-measurements
+      description: "Snapshot, mutation, startup, persistence, idle CPU, memory, and idle writes are measured"
+      expected_outcome: "The private-bus harness prints all labeled measurements and satisfies gross-regression guardrails"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test performance_integration -- --nocapture --test-threads=1"
+      evidence_type: performance
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "PERF idle_cpu_pct"
+
+    - id: crit-optimization-recorded
+      description: "The measured snapshot bottleneck has a documented before-and-after result"
+      expected_outcome: "Performance documentation records the p95 reduction and the implementation names the cache"
+      verification_method: "grep -F 'snapshot p95 fell from 6060 µs to 2763 µs' sessiond/docs/performance.md && grep -F 'struct SnapshotCache' sessiond/src/dbus/service.rs && echo SNAPSHOT_OPTIMIZATION_RECORDED"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: SNAPSHOT_OPTIMIZATION_RECORDED
+
+    - id: crit-coverage
+      description: "The complete suite reaches at least 90 percent line coverage in deterministic serial execution"
+      expected_outcome: "cargo llvm-cov with one test thread reports total line coverage of at least 90 percent"
+      verification_method: "cargo llvm-cov --manifest-path sessiond/Cargo.toml --all-targets --fail-under-lines 90 --summary-only -- --test-threads=1"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "pass"
+
+    - id: crit-earlier-phase-regression
+      description: "All earlier phase tests remain part of the complete Rust suite"
+      expected_outcome: "The complete crate test suite exits 0 with one test thread"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml -- --test-threads=1"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-build-quality
+      description: "Formatting, linting, and dependency policy checks pass"
+      expected_outcome: "rustfmt and clippy -D warnings pass; zbus still does not enable Tokio"
+      verification_method: "cargo fmt --manifest-path sessiond/Cargo.toml --all -- --check && cargo clippy --manifest-path sessiond/Cargo.toml --all-targets -- -D warnings && if cargo tree --manifest-path sessiond/Cargo.toml -e normal | grep -E '^.*tokio v'; then echo TOKIO_FOUND; exit 1; else echo NO_TOKIO_DEPENDENCY; fi"
+      evidence_type: build
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: NO_TOKIO_DEPENDENCY
+
+    - id: crit-docs-updated
+      description: "Documentation records Phase 8 hardening, performance, and limitations"
+      expected_outcome: "README and technical report include the Phase 8 marker and performance documentation exists"
+      verification_method: "grep -F 'Phase 8 hardening and performance is implemented' sessiond/README.md && grep -F 'Phase 8 hardening and performance is implemented' sessiond/docs/technical-report.md && grep -F 'Hardening and performance measurements' sessiond/docs/performance.md && echo HARDENING_DOCS_UPDATED"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: HARDENING_DOCS_UPDATED

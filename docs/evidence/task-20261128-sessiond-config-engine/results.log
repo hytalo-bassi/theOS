@@ -1,0 +1,9 @@
+task-20261128-sessiond-config-engine/crit-library-tests/crit-library-tests: pass
+task-20261128-sessiond-config-engine/crit-integration-tests/crit-integration-tests: pass
+task-20261128-sessiond-config-engine/crit-value-and-layers/crit-value-and-layers: pass
+task-20261128-sessiond-config-engine/crit-schema-validation/crit-schema-validation: pass
+task-20261128-sessiond-config-engine/crit-ownership/crit-ownership: pass
+task-20261128-sessiond-config-engine/crit-mutations-revisions/crit-mutations-revisions: pass
+task-20261128-sessiond-config-engine/crit-no-dbus/crit-no-dbus: fail
+task-20261128-sessiond-config-engine/crit-docs-updated/crit-docs-updated: pass
+STATUS: IMPLEMENTED, VERIFICATION FAILED

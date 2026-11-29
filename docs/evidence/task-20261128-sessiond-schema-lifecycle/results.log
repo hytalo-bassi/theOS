@@ -1,0 +1,10 @@
+task-20261128-sessiond-schema-lifecycle/crit-registration-and-ownership/crit-registration-and-ownership: pass
+task-20261128-sessiond-schema-lifecycle/crit-migration-and-custom-keys/crit-migration-and-custom-keys: pass
+task-20261128-sessiond-schema-lifecycle/crit-namespace-states/crit-namespace-states: pass
+task-20261128-sessiond-schema-lifecycle/crit-presence-and-metadata-signals/crit-presence-and-metadata-signals: pass
+task-20261128-sessiond-schema-lifecycle/crit-schema-persistence/crit-schema-persistence: pass
+task-20261128-sessiond-schema-lifecycle/crit-coverage/crit-coverage: pass
+task-20261128-sessiond-schema-lifecycle/crit-earlier-phase-regression/crit-earlier-phase-regression: pass
+task-20261128-sessiond-schema-lifecycle/crit-build-quality/crit-build-quality: pass
+task-20261128-sessiond-schema-lifecycle/crit-docs-updated/crit-docs-updated: pass
+STATUS: VERIFIED COMPLETE

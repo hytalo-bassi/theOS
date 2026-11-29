@@ -1,0 +1,24 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src/lib.rs (sessiond/target/debug/build/theos-sessiond/888c38f35b25409f/out/theos_sessiond-888c38f35b25409f)
+
+running 1 test
+test value::tests::value_types_are_bounded_and_typed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src/lib.rs (sessiond/target/debug/build/theos-sessiond/888c38f35b25409f/out/theos_sessiond-888c38f35b25409f)
+
+running 1 test
+test layer::tests::layer_overlay_respects_precedence ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src/lib.rs (sessiond/target/debug/build/theos-sessiond/888c38f35b25409f/out/theos_sessiond-888c38f35b25409f)
+
+running 1 test
+test engine::tests::custom_key_limits_are_enforced ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out; finished in 0.00s
+

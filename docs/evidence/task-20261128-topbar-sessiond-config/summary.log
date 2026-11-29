@@ -1,0 +1,11 @@
+crit-mode-selector: pass
+crit-manual-independence: pass
+crit-sessiond-bridge: pass
+crit-failure-status: pass
+crit-schema-serving: pass
+crit-migration-preservation: pass
+crit-hot-reload: pass
+crit-install-templates: pass
+crit-sessiond-regression: pass
+crit-config-validation: pass
+crit-docs: pass

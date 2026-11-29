@@ -1,0 +1,236 @@
+sessiond/Cargo.toml:21:zbus = { version = "=6.5.0", default-features = false, features = ["default-rt", "proxy", "service"] }
+sessiond/src/sync.rs:12:use zbus::message::{Message, Type};
+sessiond/src/sync.rs:13:use zbus::{MatchRule, MessageStream};
+sessiond/src/sync.rs:15:use crate::dbus::{
+sessiond/src/sync.rs:26:const DBUS_SERVICE_NAME: &str = "org.freedesktop.DBus";
+sessiond/src/sync.rs:27:const DBUS_OBJECT_PATH: &str = "/org/freedesktop/DBus";
+sessiond/src/sync.rs:28:const DBUS_INTERFACE: &str = "org.freedesktop.DBus";
+sessiond/src/sync.rs:345:        .sender(DBUS_SERVICE_NAME)
+sessiond/src/sync.rs:346:        .path(DBUS_OBJECT_PATH)
+sessiond/src/sync.rs:347:        .interface(DBUS_INTERFACE)
+sessiond/src/sync.rs:641:    use zbus::{OwnedVariant, Variant};
+sessiond/src/sync.rs:644:    use crate::dbus::{owned_variant_from_value, schema_to_wire};
+sessiond/src/sync.rs:925:        let config_message = zbus::Message::signal(
+sessiond/src/sync.rs:945:            zbus::Message::signal(DBUS_OBJECT_PATH, DBUS_INTERFACE, NAME_OWNER_CHANGED)
+sessiond/src/sync.rs:959:            zbus::Message::signal(DBUS_OBJECT_PATH, DBUS_INTERFACE, NAME_OWNER_CHANGED)
+sessiond/src/cli.rs:12:use zbus::MessageStream;
+sessiond/src/cli.rs:14:use crate::dbus::{
+sessiond/src/cli.rs:779:fn print_mutation(command: &str, outcome: crate::dbus::MutationOutcome, json: bool) {
+sessiond/src/cli.rs:829:        command => match zbus::block_on(execute(Args {
+sessiond/src/dbus/client.rs:10:use zbus::connection::Builder as ConnectionBuilder;
+sessiond/src/dbus/client.rs:11:use zbus::message::{Message, Type};
+sessiond/src/dbus/client.rs:12:use zbus::{Connection, MatchRule, MessageStream, OwnedVariant, Variant};
+sessiond/src/dbus/client.rs:63:impl From<zbus::Error> for ClientError {
+sessiond/src/dbus/client.rs:64:    fn from(error: zbus::Error) -> Self {
+sessiond/src/dbus/client.rs:66:            zbus::Error::MethodError(name, message, _) => {
+sessiond/src/dbus/client.rs:71:                    .unwrap_or("DBUS_ERROR");
+sessiond/src/dbus/client.rs:187:    /// The bus address is taken from `DBUS_SESSION_BUS_ADDRESS`, so tests can
+sessiond/src/dbus/client.rs:324:        T: serde::de::DeserializeOwned + zbus::DynamicType + zbus::wire::Type,
+sessiond/src/dbus/client.rs:325:        B: serde::Serialize + zbus::DynamicType,
+sessiond/src/dbus/service.rs:10:// zbus generates emitters whose arity is fixed by the D-Bus signal signatures.
+sessiond/src/dbus/service.rs:22:use zbus::fdo;
+sessiond/src/dbus/service.rs:23:use zbus::message::{Header, Type};
+sessiond/src/dbus/service.rs:24:use zbus::names::BusName;
+sessiond/src/dbus/service.rs:25:use zbus::object_server::SignalEmitter;
+sessiond/src/dbus/service.rs:26:use zbus::{Connection, MatchRule, MessageStream};
+sessiond/src/dbus/service.rs:155:    pub fn start(connection: Connection, paths: StorePaths) -> Result<Self, zbus::Error> {
+sessiond/src/dbus/service.rs:157:            zbus::Error::Failure(format!(
+sessiond/src/dbus/service.rs:170:            .map_err(|error| zbus::Error::Failure(error.to_string()))?;
+sessiond/src/dbus/service.rs:181:        zbus::block_on(async {
+sessiond/src/dbus/service.rs:260:pub fn serve_on(connection: Connection, paths: StorePaths) -> Result<(), zbus::Error> {
+sessiond/src/dbus/service.rs:267:pub fn serve(paths: StorePaths) -> Result<(), zbus::Error> {
+sessiond/src/dbus/service.rs:268:    let connection = zbus::block_on(Connection::session())?;
+sessiond/src/dbus/service.rs:276:) -> Result<JoinHandle<()>, zbus::Error> {
+sessiond/src/dbus/service.rs:280:            let result = zbus::block_on(async {
+sessiond/src/dbus/service.rs:283:                    .sender("org.freedesktop.DBus")
+sessiond/src/dbus/service.rs:284:                    .interface("org.freedesktop.DBus")
+sessiond/src/dbus/service.rs:288:                    .ok_or(zbus::Error::Failure("empty presence queue".to_string()))?;
+sessiond/src/dbus/service.rs:312:                    let live = Option::<zbus::names::UniqueName<'_>>::from(new_owner).is_some();
+sessiond/src/dbus/service.rs:320:                Ok::<(), zbus::Error>(())
+sessiond/src/dbus/service.rs:326:        .map_err(|error| zbus::Error::Failure(error.to_string()))?;
+sessiond/src/dbus/service.rs:642:            result.insert(name.to_string(), zbus::OwnedVariant::from(layer));
+sessiond/src/dbus/service.rs:706:        let owner = zbus::block_on(async {
+sessiond/src/dbus/service.rs:707:            let proxy = fdo::DBusProxy::new(&self.connection).await?;
+sessiond/src/dbus/service.rs:856:        S: serde::Serialize + zbus::DynamicType,
+sessiond/src/dbus/service.rs:858:        if let Err(error) = zbus::block_on(self.emitter.emit(interface, name, body)) {
+sessiond/src/dbus/service.rs:895:#[zbus::interface(name = "org.theos.Session1.Manager", spawn = false)]
+sessiond/src/dbus/service.rs:897:    #[zbus(out_args("instance_id", "revision", "namespace_revisions", "data"))]
+sessiond/src/dbus/service.rs:914:    #[zbus(out_args("revision", "value"))]
+sessiond/src/dbus/service.rs:915:    async fn get(&self, path: String) -> Result<(u64, zbus::OwnedVariant), SessionError> {
+sessiond/src/dbus/service.rs:924:    #[zbus(out_args("schema"))]
+sessiond/src/dbus/service.rs:932:    #[zbus(out_args("layers"))]
+sessiond/src/dbus/service.rs:952:#[zbus::interface(name = "org.theos.Session1.Config", spawn = false)]
+sessiond/src/dbus/service.rs:954:    #[zbus(out_args("revision", "durable"))]
+sessiond/src/dbus/service.rs:958:        value: zbus::OwnedVariant,
+sessiond/src/dbus/service.rs:976:    #[zbus(out_args("revision", "durable"))]
+sessiond/src/dbus/service.rs:998:    #[zbus(out_args("revision", "durable"))]
+sessiond/src/dbus/service.rs:1016:    #[zbus(out_args("durable_revision"))]
+sessiond/src/dbus/service.rs:1021:    #[zbus(signal)]
+sessiond/src/dbus/service.rs:1023:        #[zbus(signal_emitter)] emitter: &SignalEmitter<'_>,
+sessiond/src/dbus/service.rs:1031:    ) -> zbus::Result<()>;
+sessiond/src/dbus/service.rs:1033:    #[zbus(signal)]
+sessiond/src/dbus/service.rs:1035:        #[zbus(signal_emitter)] emitter: &SignalEmitter<'_>,
+sessiond/src/dbus/service.rs:1038:    ) -> zbus::Result<()>;
+sessiond/src/dbus/service.rs:1040:    #[zbus(signal)]
+sessiond/src/dbus/service.rs:1042:        #[zbus(signal_emitter)] emitter: &SignalEmitter<'_>,
+sessiond/src/dbus/service.rs:1046:    ) -> zbus::Result<()>;
+sessiond/src/dbus/service.rs:1048:    #[zbus(signal)]
+sessiond/src/dbus/service.rs:1050:        #[zbus(signal_emitter)] emitter: &SignalEmitter<'_>,
+sessiond/src/dbus/service.rs:1053:    ) -> zbus::Result<()>;
+sessiond/src/dbus/service.rs:1067:#[zbus::interface(name = "org.theos.Session1.Registry", spawn = false)]
+sessiond/src/dbus/service.rs:1069:    #[zbus(out_args("revision"))]
+sessiond/src/dbus/service.rs:1075:        #[zbus(header)] header: Header<'_>,
+sessiond/src/dbus/service.rs:1076:        #[zbus(connection)] connection: &Connection,
+sessiond/src/dbus/service.rs:1102:        #[zbus(header)] header: Header<'_>,
+sessiond/src/dbus/service.rs:1126:    let proxy = fdo::DBusProxy::new(connection)
+sessiond/src/dbus/service.rs:1128:        .map_err(SessionError::ZBus)?;
+sessiond/src/dbus/mod.rs:11:use zbus::{DBusError, OwnedVariant, Variant};
+sessiond/src/dbus/mod.rs:41:pub const MAX_DBUS_REQUEST_BYTES: usize = 64 * 1024;
+sessiond/src/dbus/mod.rs:43:pub const MAX_DBUS_SNAPSHOT_BYTES: usize = 1024 * 1024;
+sessiond/src/dbus/mod.rs:48:pub const MAX_DBUS_COLLECTION_ITEMS: usize = 4096;
+sessiond/src/dbus/mod.rs:54:#[derive(DBusError, Debug)]
+sessiond/src/dbus/mod.rs:55:#[zbus(prefix = "org.theos.Session1.Error")]
+sessiond/src/dbus/mod.rs:58:    #[zbus(error)]
+sessiond/src/dbus/mod.rs:59:    ZBus(zbus::Error),
+sessiond/src/dbus/mod.rs:60:    #[zbus(name = "INVALID_CONFIG")]
+sessiond/src/dbus/mod.rs:62:    #[zbus(name = "SCHEMA_VALIDATION_FAILED")]
+sessiond/src/dbus/mod.rs:64:    #[zbus(name = "UNKNOWN_KEY")]
+sessiond/src/dbus/mod.rs:66:    #[zbus(name = "READ_ONLY_KEY")]
+sessiond/src/dbus/mod.rs:68:    #[zbus(name = "INVALID_VALUE")]
+sessiond/src/dbus/mod.rs:70:    #[zbus(name = "REVISION_CONFLICT")]
+sessiond/src/dbus/mod.rs:72:    #[zbus(name = "PERSISTENCE_FAILED")]
+sessiond/src/dbus/mod.rs:74:    #[zbus(name = "RELOAD_FAILED")]
+sessiond/src/dbus/mod.rs:76:    #[zbus(name = "RATE_LIMITED")]
+sessiond/src/dbus/mod.rs:78:    #[zbus(name = "UNSUPPORTED_PROTOCOL")]
+sessiond/src/dbus/mod.rs:80:    #[zbus(name = "NAMESPACE_CONFLICT")]
+sessiond/src/dbus/mod.rs:106:            Self::ZBus(_) => "ZBUS",
+sessiond/src/dbus/mod.rs:122:fn wire_error(error: zbus::Error) -> ConfigError {
+sessiond/src/dbus/mod.rs:163:            if array.len() > MAX_DBUS_COLLECTION_ITEMS {
+sessiond/src/dbus/mod.rs:175:            if dict.iter().count() > MAX_DBUS_COLLECTION_ITEMS {
+sessiond/src/dbus/mod.rs:202:            if items.len() > MAX_DBUS_COLLECTION_ITEMS {
+sessiond/src/dbus/mod.rs:214:            if fields.len() > MAX_DBUS_COLLECTION_ITEMS {
+sessiond/src/dbus/mod.rs:243:    if dict.iter().count() > MAX_DBUS_COLLECTION_ITEMS {
+sessiond/src/dbus/mod.rs:269:                .and_then(|value| u64::try_from(value).map_err(|_| zbus::Error::IncorrectType))
+sessiond/src/dbus/mod.rs:285:    if array.len() > MAX_DBUS_COLLECTION_ITEMS {
+sessiond/src/dbus/mod.rs:334:    if size > MAX_DBUS_REQUEST_BYTES {
+sessiond/src/dbus/mod.rs:336:            "{name} exceeds the {MAX_DBUS_REQUEST_BYTES} byte request limit"
+sessiond/src/dbus/mod.rs:348:    if size > MAX_DBUS_REQUEST_BYTES {
+sessiond/src/dbus/mod.rs:350:            "{name} exceeds the {MAX_DBUS_REQUEST_BYTES} byte request limit"
+sessiond/src/dbus/mod.rs:362:    if size > MAX_DBUS_SNAPSHOT_BYTES {
+sessiond/src/dbus/mod.rs:752:        let text = "x".repeat(MAX_DBUS_REQUEST_BYTES + 1);
+sessiond/src/dbus/mod.rs:805:            SessionError::ZBus(zbus::Error::Failure("x".into())).code(),
+sessiond/src/dbus/mod.rs:806:            "ZBUS"
+sessiond/src/dbus/mod.rs:854:            MAX_DBUS_COLLECTION_ITEMS + 1
+sessiond/src/dbus/mod.rs:858:            (0..=MAX_DBUS_COLLECTION_ITEMS)
+sessiond/src/dbus/mod.rs:883:            "x".repeat(MAX_DBUS_REQUEST_BYTES),
+sessiond/src/dbus/mod.rs:888:            "x".repeat(MAX_DBUS_SNAPSHOT_BYTES),
+sessiond/src/dbus/mod.rs:893:        let array = Value::Array(vec![Value::Bool(true); MAX_DBUS_COLLECTION_ITEMS + 1]);
+sessiond/src/dbus/mod.rs:896:            (0..=MAX_DBUS_COLLECTION_ITEMS)
+sessiond/src/lib.rs:10:pub mod dbus;
+sessiond/src/lib.rs:24:pub use dbus::{
+sessiond/tests/sync_integration.rs:7:use theos_sessiond::dbus::{CONFIG_INTERFACE, OBJECT_PATH, WireMap};
+sessiond/tests/sync_integration.rs:10:use zbus::names::BusName;
+sessiond/tests/sync_integration.rs:44:    zbus::block_on(async {
+sessiond/tests/sync_integration.rs:71:    zbus::block_on(async {
+sessiond/tests/sync_integration.rs:145:    zbus::block_on(async {
+sessiond/tests/sync_integration.rs:194:    zbus::block_on(async {
+sessiond/tests/dbus_integration.rs:11:use theos_sessiond::dbus::{
+sessiond/tests/dbus_integration.rs:21:use zbus::connection::Builder as ConnectionBuilder;
+sessiond/tests/dbus_integration.rs:22:use zbus::fdo;
+sessiond/tests/dbus_integration.rs:23:use zbus::message::Type;
+sessiond/tests/dbus_integration.rs:24:use zbus::names::{BusName, WellKnownName};
+sessiond/tests/dbus_integration.rs:25:use zbus::{Connection, MatchRule, MessageStream, OwnedVariant, Variant};
+sessiond/tests/dbus_integration.rs:36:        let output = Command::new("dbus-daemon")
+sessiond/tests/dbus_integration.rs:39:            .expect("dbus-daemon must be installed for D-Bus integration tests");
+sessiond/tests/dbus_integration.rs:42:            "dbus-daemon failed: {}",
+sessiond/tests/dbus_integration.rs:45:        let stdout = String::from_utf8(output.stdout).expect("dbus-daemon output is UTF-8");
+sessiond/tests/dbus_integration.rs:47:        let address = lines.next().expect("dbus-daemon prints an address");
+sessiond/tests/dbus_integration.rs:50:            .expect("dbus-daemon prints a pid")
+sessiond/tests/dbus_integration.rs:61:        zbus::block_on(ConnectionBuilder::address(self.address.as_str()).build())
+sessiond/tests/dbus_integration.rs:94:            "theos-dbus-{}-{}",
+sessiond/tests/dbus_integration.rs:121:        let proxy = zbus::block_on(fdo::DBusProxy::new(&connection)).expect("DBus proxy");
+sessiond/tests/dbus_integration.rs:124:            owner = zbus::block_on(proxy.name_has_owner(name.clone())).unwrap_or(false);
+sessiond/tests/dbus_integration.rs:158:) -> Result<T, zbus::Error>
+sessiond/tests/dbus_integration.rs:160:    T: serde::de::DeserializeOwned + zbus::DynamicType + zbus::wire::Type,
+sessiond/tests/dbus_integration.rs:161:    B: serde::Serialize + zbus::DynamicType,
+sessiond/tests/dbus_integration.rs:173:) -> Result<T, zbus::Error>
+sessiond/tests/dbus_integration.rs:175:    T: serde::de::DeserializeOwned + zbus::DynamicType + zbus::wire::Type,
+sessiond/tests/dbus_integration.rs:176:    B: serde::Serialize + zbus::DynamicType,
+sessiond/tests/dbus_integration.rs:185:) -> Result<T, zbus::Error>
+sessiond/tests/dbus_integration.rs:187:    T: serde::de::DeserializeOwned + zbus::DynamicType + zbus::wire::Type,
+sessiond/tests/dbus_integration.rs:188:    B: serde::Serialize + zbus::DynamicType,
+sessiond/tests/dbus_integration.rs:197:) -> Result<T, zbus::Error>
+sessiond/tests/dbus_integration.rs:199:    T: serde::de::DeserializeOwned + zbus::DynamicType + zbus::wire::Type,
+sessiond/tests/dbus_integration.rs:200:    B: serde::Serialize + zbus::DynamicType,
+sessiond/tests/dbus_integration.rs:211:fn error_name(error: &zbus::Error) -> String {
+sessiond/tests/dbus_integration.rs:213:        zbus::Error::MethodError(name, _, _) => name.to_string(),
+sessiond/tests/dbus_integration.rs:309:    let proxy = fdo::DBusProxy::new(connection)
+sessiond/tests/dbus_integration.rs:311:        .expect("DBus proxy for registration");
+sessiond/tests/dbus_integration.rs:327:    let proxy = fdo::DBusProxy::new(connection)
+sessiond/tests/dbus_integration.rs:329:        .expect("DBus proxy for strict registration");
+sessiond/tests/dbus_integration.rs:405:    zbus::block_on(async {
+sessiond/tests/dbus_integration.rs:408:            Some("org.freedesktop.DBus.Introspectable"),
+sessiond/tests/dbus_integration.rs:465:    zbus::block_on(async {
+sessiond/tests/dbus_integration.rs:530:    zbus::block_on(async {
+sessiond/tests/dbus_integration.rs:647:    zbus::block_on(async {
+sessiond/tests/dbus_integration.rs:765:    zbus::block_on(async {
+sessiond/tests/dbus_integration.rs:803:        let fdo = fdo::DBusProxy::new(owner).await.expect("DBus proxy");
+sessiond/tests/dbus_integration.rs:872:    zbus::block_on(async {
+sessiond/tests/dbus_integration.rs:987:    zbus::block_on(async {
+sessiond/tests/dbus_integration.rs:1048:    zbus::block_on(async {
+sessiond/tests/common/mod.rs:12:use theos_sessiond::dbus::{REGISTRY_INTERFACE, SERVICE_NAME, WireMap, schema_to_wire};
+sessiond/tests/common/mod.rs:18:use zbus::OwnedVariant;
+sessiond/tests/common/mod.rs:19:use zbus::connection::Builder as ConnectionBuilder;
+sessiond/tests/common/mod.rs:20:use zbus::fdo;
+sessiond/tests/common/mod.rs:21:use zbus::names::{BusName, WellKnownName};
+sessiond/tests/common/mod.rs:33:        let output = Command::new("dbus-daemon")
+sessiond/tests/common/mod.rs:36:            .expect("dbus-daemon must be installed for D-Bus integration tests");
+sessiond/tests/common/mod.rs:39:            "dbus-daemon failed: {}",
+sessiond/tests/common/mod.rs:54:    pub fn connect(&self) -> zbus::Connection {
+sessiond/tests/common/mod.rs:55:        zbus::block_on(ConnectionBuilder::address(self.address.as_str()).build())
+sessiond/tests/common/mod.rs:69:    pub connection: zbus::Connection,
+sessiond/tests/common/mod.rs:110:    /// This is async because `SessionDaemon::start` uses `zbus::block_on`
+sessiond/tests/common/mod.rs:129:            let connection = zbus::block_on(ConnectionBuilder::address(address.as_str()).build())
+sessiond/tests/common/mod.rs:161:pub async fn wait_for_owner_async(connection: &zbus::Connection, expected: bool) {
+sessiond/tests/common/mod.rs:163:    let proxy = fdo::DBusProxy::new(connection).await.expect("DBus proxy");
+sessiond/tests/common/mod.rs:190:pub fn wait_for_owner(connection: &zbus::Connection, expected: bool) {
+sessiond/tests/common/mod.rs:192:    let proxy = zbus::block_on(fdo::DBusProxy::new(connection)).expect("DBus proxy");
+sessiond/tests/common/mod.rs:195:        if zbus::block_on(proxy.name_has_owner(name.clone())).unwrap_or(false) == expected {
+sessiond/tests/common/mod.rs:203:async fn call<T, B>(connection: &zbus::Connection, interface: &str, method: &str, body: &B) -> T
+sessiond/tests/common/mod.rs:205:    T: serde::de::DeserializeOwned + zbus::DynamicType + zbus::wire::Type,
+sessiond/tests/common/mod.rs:206:    B: serde::Serialize + zbus::DynamicType,
+sessiond/tests/common/mod.rs:260:pub async fn register_panel(connection: &zbus::Connection) -> u64 {
+sessiond/tests/common/mod.rs:261:    let proxy = fdo::DBusProxy::new(connection)
+sessiond/tests/common/mod.rs:263:        .expect("DBus proxy for registration");
+sessiond/tests/common/mod.rs:284:        OwnedVariant::try_from(zbus::Variant::Bool(true)).expect("bool variant"),
+sessiond/tests/common/mod.rs:296:            theos_sessiond::dbus::owned_variant_from_value(&Value::Integer(height))
+sessiond/tests/cli_integration.rs:3://! Each test launches the real binary with `DBUS_SESSION_BUS_ADDRESS` pointing
+sessiond/tests/cli_integration.rs:19:use theos_sessiond::dbus::{OBJECT_PATH, SERVICE_NAME, WireMap, schema_to_wire};
+sessiond/tests/cli_integration.rs:25:use zbus::Connection;
+sessiond/tests/cli_integration.rs:26:use zbus::connection::Builder as ConnectionBuilder;
+sessiond/tests/cli_integration.rs:27:use zbus::fdo;
+sessiond/tests/cli_integration.rs:28:use zbus::names::{BusName, WellKnownName};
+sessiond/tests/cli_integration.rs:43:        let output = Command::new("dbus-daemon")
+sessiond/tests/cli_integration.rs:46:            .expect("dbus-daemon must be installed for D-Bus integration tests");
+sessiond/tests/cli_integration.rs:49:            "dbus-daemon failed: {}",
+sessiond/tests/cli_integration.rs:52:        let stdout = String::from_utf8(output.stdout).expect("dbus-daemon output is UTF-8");
+sessiond/tests/cli_integration.rs:54:        let address = lines.next().expect("dbus-daemon prints an address");
+sessiond/tests/cli_integration.rs:57:            .expect("dbus-daemon prints a pid")
+sessiond/tests/cli_integration.rs:99:            zbus::block_on(ConnectionBuilder::address(bus.address.as_str()).build())
+sessiond/tests/cli_integration.rs:107:        let connection = zbus::block_on(ConnectionBuilder::address(bus.address.as_str()).build())
+sessiond/tests/cli_integration.rs:110:        let proxy = zbus::block_on(fdo::DBusProxy::new(&connection)).expect("DBus proxy");
+sessiond/tests/cli_integration.rs:113:            owner = zbus::block_on(proxy.name_has_owner(name.clone())).unwrap_or(false);
+sessiond/tests/cli_integration.rs:135:            .env("DBUS_SESSION_BUS_ADDRESS", &self.bus.address)
+sessiond/tests/cli_integration.rs:175:    zbus::block_on(async {
+sessiond/tests/cli_integration.rs:176:        let proxy = fdo::DBusProxy::new(&service.connection)
+sessiond/tests/cli_integration.rs:178:            .expect("DBus proxy for registration");
+sessiond/tests/cli_integration.rs:222:            .env("DBUS_SESSION_BUS_ADDRESS", &service.bus.address)
+sessiond/tests/cli_integration.rs:345:    let snapshot = zbus::block_on(service.client().snapshot(&[])).expect("snapshot succeeds");
+sessiond/tests/cli_integration.rs:414:    zbus::block_on(
+sessiond/tests/cli_integration.rs:420:    zbus::block_on(
+sessiond/tests/phase_integration.rs:11:use theos_sessiond::dbus::SessionClient;
+sessiond/tests/phase_integration.rs:18:        .env("DBUS_SESSION_BUS_ADDRESS", &service.bus.address)
+sessiond/tests/phase_integration.rs:142:    zbus::block_on(register_panel(&service.connection));
+sessiond/tests/phase_integration.rs:144:    let mut sync = zbus::block_on(SessionSync::from_client(
+sessiond/tests/phase_integration.rs:172:    let applied = zbus::block_on(sync.next()).expect("CLI mutation is observed");
+DBUS_REFERENCE_FOUND

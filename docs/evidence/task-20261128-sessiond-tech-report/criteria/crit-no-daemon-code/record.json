@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-no-daemon-code",
+  "task_id": "task-20261128-sessiond-tech-report",
+  "command": "if find sessiond -type f \\( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' \\) -print -quit | grep -q . || [ -d sessiond/target ]; then echo DAEMON_CODE_FOUND; exit 1; else echo NO_DAEMON_CODE; fi",
+  "exit_status": 1,
+  "stdout": "DAEMON_CODE_FOUND",
+  "stderr": "",
+  "timestamp": "2026-11-28T19:13:28Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "fail",
+  "evidence_valid": true
+}

@@ -1,0 +1,12 @@
+task-20261128-topbar-sessiond-config/crit-mode-selector/crit-mode-selector: pass
+task-20261128-topbar-sessiond-config/crit-manual-independence/crit-manual-independence: pass
+task-20261128-topbar-sessiond-config/crit-sessiond-bridge/crit-sessiond-bridge: pass
+task-20261128-topbar-sessiond-config/crit-failure-status/crit-failure-status: pass
+task-20261128-topbar-sessiond-config/crit-schema-serving/crit-schema-serving: pass
+task-20261128-topbar-sessiond-config/crit-migration-preservation/crit-migration-preservation: pass
+task-20261128-topbar-sessiond-config/crit-hot-reload/crit-hot-reload: pass
+task-20261128-topbar-sessiond-config/crit-install-templates/crit-install-templates: pass
+task-20261128-topbar-sessiond-config/crit-sessiond-regression/crit-sessiond-regression: pass
+task-20261128-topbar-sessiond-config/crit-config-validation/crit-config-validation: pass
+task-20261128-topbar-sessiond-config/crit-docs/crit-docs: pass
+STATUS: VERIFIED COMPLETE

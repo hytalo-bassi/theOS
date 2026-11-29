@@ -1,0 +1,64 @@
+{
+  "task_id": "task-20261128-sessiond-config-engine",
+  "description": "Implement the theos-sessiond configuration engine in-process without D-Bus",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "modified_files": [
+    "docs/enforcement.md",
+    "scripts/agent/test_enforcement.py",
+    "scripts/agent/verify.sh",
+    "shell/topbar/modules/Volume.qml",
+    "shell/topbar/modules/Wifi.qml"
+  ],
+  "timestamp": "2026-11-28T19:12:53Z",
+  "status": "IMPLEMENTED, VERIFICATION FAILED",
+  "criteria": [
+    {
+      "id": "crit-docs-updated",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-integration-tests",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-library-tests",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-mutations-revisions",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-no-dbus",
+      "mandatory": true,
+      "verdict": "fail",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-ownership",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-schema-validation",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    },
+    {
+      "id": "crit-value-and-layers",
+      "mandatory": true,
+      "verdict": "pass",
+      "evidence_valid": true
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-error-mapping",
+  "task_id": "task-20261128-sessiond-dbus",
+  "command": "cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration error_mapping_uses_stable_protocol_codes && cargo test --manifest-path sessiond/Cargo.toml --lib dbus::tests",
+  "exit_status": 0,
+  "stdout": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running tests/dbus_integration.rs (sessiond/target/debug/build/theos-sessiond/06feabf848cfd4e7/out/dbus_integration-06feabf848cfd4e7)\n\nrunning 1 test\ntest error_mapping_uses_stable_protocol_codes ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.03s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running unittests src/lib.rs (sessiond/target/debug/build/theos-sessiond/888c38f35b25409f/out/theos_sessiond-888c38f35b25409f)\n\nrunning 9 tests\ntest dbus::tests::oversized_payloads_are_rejected_before_conversion ... ok\ntest dbus::tests::mutation_options_accept_both_supported_fields ... ok\ntest dbus::tests::schemas_round_trip_through_a_sv ... ok\ntest dbus::tests::schema_wire_decoding_covers_optional_fields_and_errors ... ok\ntest dbus::tests::session_errors_expose_stable_codes ... ok\ntest dbus::tests::unknown_mutation_options_are_rejected ... ok\ntest dbus::tests::values_round_trip_through_native_variants ... ok\ntest dbus::tests::wire_bounds_and_config_maps_are_checked ... ok\ntest dbus::tests::variant_conversion_covers_widths_and_rejections ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 66 filtered out; finished in 0.01s",
+  "stderr": "",
+  "timestamp": "2026-11-28T19:13:15Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

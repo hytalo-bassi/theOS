@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-coalescing-flush",
+  "task_id": "task-20261128-sessiond-persistence",
+  "command": "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration coalescing_writes_latest_bytes_and_skips_unchanged_writes && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration flush_bypasses_debounce_and_reports_durable_revision && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration failed_persistence_retries_with_backoff",
+  "exit_status": 0,
+  "stdout": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s\n     Running tests/persistence_integration.rs (sessiond/target/debug/build/theos-sessiond/05bee7c7037606c8/out/persistence_integration-05bee7c7037606c8)\n\nrunning 1 test\ntest coalescing_writes_latest_bytes_and_skips_unchanged_writes ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running tests/persistence_integration.rs (sessiond/target/debug/build/theos-sessiond/05bee7c7037606c8/out/persistence_integration-05bee7c7037606c8)\n\nrunning 1 test\ntest flush_bypasses_debounce_and_reports_durable_revision ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running tests/persistence_integration.rs (sessiond/target/debug/build/theos-sessiond/05bee7c7037606c8/out/persistence_integration-05bee7c7037606c8)\n\nrunning 1 test\ntest failed_persistence_retries_with_backoff ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s",
+  "stderr": "",
+  "timestamp": "2026-11-28T19:12:55Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

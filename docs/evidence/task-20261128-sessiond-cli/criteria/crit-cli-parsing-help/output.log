@@ -1,0 +1,15 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (sessiond/target/debug/build/theos-sessiond/888c38f35b25409f/out/theos_sessiond-888c38f35b25409f)
+
+running 8 tests
+test cli::tests::help_and_version_are_available_in_both_forms ... ok
+test cli::tests::literal_tokens_allow_option_like_values ... ok
+test cli::tests::parses_command_hierarchy_and_global_flags ... ok
+test cli::tests::converts_values_and_wire_maps_to_json ... ok
+test cli::tests::parses_explicit_and_inferred_value_types ... ok
+test cli::tests::parses_mutation_options_and_values ... ok
+test cli::tests::parses_read_commands ... ok
+test cli::tests::rejects_usage_errors ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 67 filtered out; finished in 0.00s
+

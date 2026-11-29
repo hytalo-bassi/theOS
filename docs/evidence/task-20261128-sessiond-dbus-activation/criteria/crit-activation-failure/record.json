@@ -1,0 +1,26 @@
+{
+  "criterion_id": "crit-activation-failure",
+  "task_id": "task-20261128-sessiond-dbus-activation",
+  "command": "cargo test --manifest-path sessiond/Cargo.toml --test activation_integration activation_failure_does_not_publish_the_service",
+  "exit_status": 0,
+  "stdout": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running tests/activation_integration.rs (sessiond/target/debug/build/theos-sessiond/fc22707ae1a94d35/out/activation_integration-fc22707ae1a94d35)\n\nrunning 1 test\ntest activation_failure_does_not_publish_the_service ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.02s",
+  "stderr": "",
+  "timestamp": "2026-11-29T00:08:47Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "Makefile",
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

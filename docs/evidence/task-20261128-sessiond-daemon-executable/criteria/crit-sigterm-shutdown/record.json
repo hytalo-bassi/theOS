@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-sigterm-shutdown",
+  "task_id": "task-20261128-sessiond-daemon-executable",
+  "command": "cargo test --manifest-path sessiond/Cargo.toml --test daemon_integration sigterm_triggers_graceful_shutdown_and_durable_restart",
+  "exit_status": 0,
+  "stdout": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s\n     Running tests/daemon_integration.rs (sessiond/target/debug/build/theos-sessiond/f615a6f760f05660/out/daemon_integration-f615a6f760f05660)\n\nrunning 1 test\ntest sigterm_triggers_graceful_shutdown_and_durable_restart ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.07s",
+  "stderr": "",
+  "timestamp": "2026-11-28T23:41:47Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

@@ -7,17 +7,63 @@ StyledText {
     id: wifi
     property var options: ({})
 
+    // ── Config (override any of these through `options`) ──────────────
+    readonly property int    fontSize:      options["font-size"]           ?? 13
+
+    readonly property color  colorNormal:   options["color-normal"]        ?? "#cccccc"
+    readonly property color  colorOff:      options["color-off"]           ?? "#888888"
+    readonly property color  tipBackground: options["tooltip-bg"]          ?? "#202020"
+    readonly property color  tipForeground: options["tooltip-fg"]          ?? colorNormal
+
+    readonly property int    tipMargin:     options["tooltip-margin"]      ?? 15
+    readonly property int    tipEdgeMargin: options["tooltip-edge-margin"] ?? 4
+    readonly property int    tipPadX:       options["tooltip-pad-x"]       ?? 10
+    readonly property int    tipPadY:       options["tooltip-pad-y"]       ?? 5
+    readonly property int    tipRadius:     options["tooltip-radius"]      ?? 8
+    readonly property int    tipSlide:      options["tooltip-slide"]       ?? 10
+    readonly property int    hoverDelay:    options["hover-delay"]         ?? 400
+
+    readonly property string labelDisconnected: options["label-disconnected"] ?? "Disconnected"
+    readonly property string tipSeparator:     options["tooltip-separator"]  ?? " • "
+
+    readonly property bool   showSsid:      options["show-ssid"]          ?? true
+    readonly property int    intervalMs:    (options.interval ?? 5)       * 1000
+
+    readonly property string iconsDisconnected: options["icons-disconnected"] ?? "󰤯"
+    readonly property var    iconsSignal:       options["icons-signal"]       ?? ["󰤟", "󰤢", "󰤥", "󰤨"]
+
+    // ── State ─────────────────────────────────────────────────────────
     property bool connected: false
     property string ssid: ""
     property int signal: 0
 
-    readonly property bool showSsid: options["show-ssid"] ?? true
-    readonly property int intervalMs: (options.interval ?? 5) * 1000
+    function glyphFor(sig, isConnected) {
+        if (!isConnected || sig <= 0) return iconsDisconnected;
+        const icons = iconsSignal;
+        const i = Math.min(Math.floor((sig - 1) / (100 / icons.length)), icons.length - 1);
+        return icons[Math.max(0, i)];
+    }
 
-    text: !connected ? "WIFI off"
-        : (showSsid && ssid !== "" ? ssid + " " : "WIFI ") + signal + "%"
-    font.pixelSize: 13
-    color: connected ? "#cccccc" : "#888888"
+    text: glyphFor(signal, connected)
+    font.pixelSize: fontSize
+    color: connected ? colorNormal : colorOff
+
+    Tooltip {
+        margin: wifi.tipMargin
+        edgeMargin: wifi.tipEdgeMargin
+        padX: wifi.tipPadX
+        padY: wifi.tipPadY
+        radius: wifi.tipRadius
+        slide: wifi.tipSlide
+        hoverDelay: wifi.hoverDelay
+        background: wifi.tipBackground
+
+        Text {
+            text: !wifi.connected ? wifi.labelDisconnected : (wifi.ssid !== "" ? wifi.ssid + wifi.tipSeparator : "") + wifi.signal + "%"
+            font: wifi.font
+            color: wifi.tipForeground
+        }
+    }
 
     function parse(out) {
         let found = false;

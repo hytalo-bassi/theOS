@@ -1,0 +1,8 @@
+crit-yaml-policy: pass
+crit-atomic-writes: pass
+crit-coalescing-flush: pass
+crit-recovery: pass
+crit-crash-and-rapid-mutations: pass
+crit-phase-one-regression: pass
+crit-static-checks: fail
+crit-docs-updated: pass

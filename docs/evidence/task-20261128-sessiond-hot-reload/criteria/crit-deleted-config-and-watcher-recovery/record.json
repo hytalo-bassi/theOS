@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-deleted-config-and-watcher-recovery",
+  "task_id": "task-20261128-sessiond-hot-reload",
+  "command": "cargo test --manifest-path sessiond/Cargo.toml --test hot_reload_integration deleted_config_reloads_as_empty_layer && cargo test --manifest-path sessiond/Cargo.toml --test hot_reload_integration watcher_failure_is_reported_and_recovered",
+  "exit_status": 0,
+  "stdout": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running tests/hot_reload_integration.rs (sessiond/target/debug/build/theos-sessiond/c8d2db39e6e81418/out/hot_reload_integration-c8d2db39e6e81418)\n\nrunning 1 test\ntest deleted_config_reloads_as_empty_layer ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.54s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running tests/hot_reload_integration.rs (sessiond/target/debug/build/theos-sessiond/c8d2db39e6e81418/out/hot_reload_integration-c8d2db39e6e81418)\n\nrunning 1 test\ntest watcher_failure_is_reported_and_recovered ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.29s",
+  "stderr": "",
+  "timestamp": "2026-11-28T22:01:45Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

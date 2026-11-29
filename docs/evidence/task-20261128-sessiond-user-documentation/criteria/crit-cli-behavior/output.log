@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.41s
+     Running tests/cli_integration.rs (sessiond/target/debug/build/theos-sessiond/1d55c5e890b8a390/out/cli_integration-1d55c5e890b8a390)
+
+running 3 tests
+test json_mode_and_exit_codes_are_stable ... ok
+test service_commands_follow_the_public_api ... ok
+test watch_reports_live_changes_as_json ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+

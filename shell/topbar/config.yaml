@@ -1,3 +1,7 @@
+configuration:
+  # sessiond is canonical. Set to manual to load only this file.
+  source: sessiond
+
 left:   [window-name]
 center: [workspaces]
 right:  [wifi, volume, battery, clock]

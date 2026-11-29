@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-docs-updated",
+  "task_id": "task-20261128-sessiond-schema-lifecycle",
+  "command": "grep -F 'Phase 6 schema registry lifecycle is implemented' sessiond/README.md && grep -F 'Phase 6 schema registry lifecycle is implemented' sessiond/docs/technical-report.md && echo SCHEMA_LIFECYCLE_DOCS_UPDATED",
+  "exit_status": 0,
+  "stdout": "- Phase 6 schema registry lifecycle is implemented: ownership is bound to the\nImplementation status: Phase 3 added a thin D-Bus fa\u00e7ade using the pinned `zbus` 6.5.0 runtime, native `zbus::wire` values, and no Tokio dependency. Asynchronous interface methods decode arguments, enqueue bounded commands, and translate replies; one worker thread owns the `ConfigStore`, performs filesystem work, and emits signals. The `NameOwnerChanged` watcher updates registry presence without deleting values or creating revisions. The service exposes the Manager, Config, and Registry interfaces and the four architecture signals. CLI is implemented as a `theosctl` binary that calls only the public D-Bus API: get/set/reset, schema show, config reload/flush, status, watch via match rules, text and JSON output, stable error codes, and exit codes 0/1/2. Phase 5 synchronization is implemented as a client-side `SessionSync` layer: it installs match rules before `GetSnapshot`, buffers early signals, applies only valid `from_revision \u2192 to_revision` chains, and recovers from gaps, daemon instance changes and stream loss with fresh snapshots or reconnection. It uses bounded match queues (16), initialization buffers (64), resynchronization attempts (3) and reconnection attempts (3). It does not read configuration files or introduce polling. Phase 6 schema registry lifecycle is implemented with verified registration and persisted ownership, idempotent re-registration with presence refresh, system-declared key protection, renames and default migration, active/inactive/dormant reporting, custom keys and limits, and atomic schema persistence; startup presence reconciliation and metadata-only `ConfigChanged` events keep lifecycle state observable without revisions. It does not provide a daemon executable, D-Bus activation, a directory watcher, per-client token-bucket rate limiting, `theosctl schema prune` (no \u00a79.2 D-Bus method exists for it), or deferred `state.*` runtime features.\nSCHEMA_LIFECYCLE_DOCS_UPDATED",
+  "stderr": "",
+  "timestamp": "2026-11-28T21:13:47Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

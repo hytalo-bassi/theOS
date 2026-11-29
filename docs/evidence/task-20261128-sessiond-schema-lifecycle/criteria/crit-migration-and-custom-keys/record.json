@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-migration-and-custom-keys",
+  "task_id": "task-20261128-sessiond-schema-lifecycle",
+  "command": "cargo test --manifest-path sessiond/Cargo.toml --lib engine::tests",
+  "exit_status": 0,
+  "stdout": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running unittests src/lib.rs (sessiond/target/debug/build/theos-sessiond/888c38f35b25409f/out/theos_sessiond-888c38f35b25409f)\n\nrunning 9 tests\ntest engine::tests::dormant_namespace_values_are_not_served_or_writable ... ok\ntest engine::tests::dormant_namespaces_are_discovered_from_stored_layers ... ok\ntest engine::tests::custom_key_limits_are_enforced ... ok\ntest engine::tests::expected_revision_conflicts_are_rejected ... ok\ntest engine::tests::reset_removes_override_and_reports_lower_value ... ok\ntest engine::tests::schema_upgrade_migrates_renames_defaults_and_drops_invalid_values ... ok\ntest engine::tests::set_and_no_op_behavior_are_correct ... ok\ntest engine::tests::set_many_is_atomic_and_single_revision ... ok\ntest engine::tests::custom_key_count_and_reset_limits_are_enforced ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 70 filtered out; finished in 0.63s",
+  "stderr": "",
+  "timestamp": "2026-11-28T21:11:49Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

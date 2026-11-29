@@ -1,0 +1,4 @@
+task-example-001/crit-build/crit-build: pass
+task-example-001/crit-unit-tests/crit-unit-tests: pass
+task-example-001/crit-config-valid/crit-config-valid: pass
+STATUS: VERIFIED COMPLETE

@@ -1,0 +1,138 @@
+task:
+  id: task-20261128-topbar-sessiond-config
+  description: "Integrate the Quickshell topbar with sessiond via two explicit configuration modes: canonical sessiond mode and independent manual mode"
+  source_paths:
+    - shell/topbar
+    - sessiond/schemas
+    - sessiond/scripts/install.sh
+    - sessiond/dbus/org.theos.Session1.service.in
+    - sessiond/systemd/theos-sessiond.service.in
+    - sessiond/tests/activation_install.sh
+    - sessiond/README.md
+    - sessiond/docs/limitations.md
+    - Makefile
+    - scripts/migrate-topbar-config.sh
+    - scripts/agent/check-topbar-sessiond.sh
+    - docs/verification/tasks/task-20261128-topbar-sessiond-config.yaml
+    - README.md
+    - docs/architecture.md
+  criteria:
+    - id: crit-mode-selector
+      description: "The shipped local config declares sessiond as the default source and the facade reads it from one centralized place"
+      expected_outcome: "config.yaml sets configuration.source to sessiond and Config.qml reads that key"
+      verification_method: "sh scripts/agent/check-topbar-sessiond.sh mode-selector"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: MODE_CONFIG_OK
+
+    - id: crit-manual-independence
+      description: "Manual mode keeps the local FileView/yq path and contains no sessiond process or subscription"
+      expected_outcome: "Static checks show the manual source has no theosctl, busctl, or SessionConfig usage and the sessiond source is Loader-gated"
+      verification_method: "sh scripts/agent/check-topbar-sessiond.sh manual-independence"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: MANUAL_MODE_OK
+
+    - id: crit-sessiond-bridge
+      description: "Sessiond mode uses GetSnapshot over the documented D-Bus API and the JSON watch stream"
+      expected_outcome: "Static checks show busctl GetSnapshot, theosctl watch, match-before-snapshot ordering, instance-ID and namespace-revision handling"
+      verification_method: "sh scripts/agent/check-topbar-sessiond.sh sessiond-bridge"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: SESSIOND_BRIDGE_OK
+
+    - id: crit-failure-status
+      description: "Missing sessiond transports are reported through topbar status without using local values"
+      expected_outcome: "A Quickshell runtime with no theosctl or busctl reports an explicit sessiond connection error or retry status"
+      verification_method: "sh scripts/agent/check-topbar-sessiond.sh missing-transport"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: TRANSPORT_FAILURE_OK
+
+    - id: crit-schema-serving
+      description: "The shipped schema is valid and every established topbar setting is served through sessiond"
+      expected_outcome: "A private-bus daemon with the shipped schema serves all mapped paths with values from config.yaml"
+      verification_method: "sh scripts/agent/check-topbar-sessiond.sh schema-serving"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: SCHEMA_SERVING_OK
+
+    - id: crit-migration-preservation
+      description: "The one-shot migration transfers existing values without modifying the local config"
+      expected_outcome: "After migration, canonical values match the local file and the local file checksum is unchanged"
+      verification_method: "sh scripts/agent/check-topbar-sessiond.sh migration"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: MIGRATION_OK
+
+    - id: crit-hot-reload
+      description: "Sessiond hot reload changes effective values that the bridge would observe"
+      expected_outcome: "Editing sessiond config.yaml changes the served value and emits ConfigChanged on the private bus"
+      verification_method: "sh scripts/agent/check-topbar-sessiond.sh hot-reload"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: HOT_RELOAD_OK
+
+    - id: crit-install-templates
+      description: "The installer still emits final absolute paths and now installs the topbar schema"
+      expected_outcome: "The activation install check passes and the schema is installed under the configured data home"
+      verification_method: "sh sessiond/tests/activation_install.sh"
+      evidence_type: install
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: ACTIVATION_INSTALL_OK
+
+    - id: crit-sessiond-regression
+      description: "The sessiond test suite still passes"
+      expected_outcome: "The complete crate test suite exits 0 in serial execution"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml -- --test-threads=1"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-config-validation
+      description: "Repository configuration validation still passes"
+      expected_outcome: "make check-config exits 0"
+      verification_method: "make check-config"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+
+    - id: crit-docs
+      description: "Documentation describes both modes, migration, failure policy and limitations"
+      expected_outcome: "Root README and architecture docs contain the documented mode behavior"
+      verification_method: "sh scripts/agent/check-topbar-sessiond.sh docs"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: DOCS_OK

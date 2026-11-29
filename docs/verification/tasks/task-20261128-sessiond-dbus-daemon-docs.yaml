@@ -1,0 +1,111 @@
+task:
+  id: task-20261128-sessiond-dbus-daemon-docs
+  description: "Document the D-Bus API, standalone daemon, user start and stop procedures, testing, and application integration for theos-sessiond"
+  source_paths:
+    - sessiond/README.md
+    - sessiond/docs/user-guide.md
+    - sessiond/docs/cli.md
+    - sessiond/docs/use-cases.md
+    - sessiond/docs/limitations.md
+    - sessiond/docs/technical-report.md
+    - sessiond/docs/dbus-daemon-guide.md
+    - sessiond/scripts/install.sh
+  criteria:
+    - id: crit-guide-sections
+      description: "A consolidated guide covers the daemon, D-Bus, user operations, testing, and application integration"
+      expected_outcome: "The new guide has sections for the D-Bus service, standalone daemon, starting and stopping it, testing it, user workflows, and application workflows"
+      verification_method: "for s in '## D-Bus service' '## Standalone daemon' '## Start it' '## Stop it' '## Test it' '## For users' '## For applications'; do grep -F \"$s\" sessiond/docs/dbus-daemon-guide.md >/dev/null || exit 1; done && echo GUIDE_SECTIONS_OK"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: GUIDE_SECTIONS_OK
+
+    - id: crit-daemon-lifecycle
+      description: "The guide documents manual start, D-Bus activation, systemd user control, graceful stop, and exit codes"
+      expected_outcome: "Users can find theos-sessiond, theosctl activation, systemctl --user commands, SIGTERM/SIGINT behavior, and exit codes 0/1/2/3"
+      verification_method: "for s in 'theos-sessiond' 'theosctl get config.panel.height' 'make install-sessiond' 'systemctl --user daemon-reload' 'systemctl --user start theos-sessiond.service' 'systemctl --user stop theos-sessiond.service' 'SIGTERM' 'SIGINT' 'exit code `0`' 'exit code `1`' 'exit code `2`' 'exit code `3`'; do grep -F \"$s\" sessiond/docs/dbus-daemon-guide.md >/dev/null || exit 1; done && echo DAEMON_LIFECYCLE_OK"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: DAEMON_LIFECYCLE_OK
+
+    - id: crit-dbus-protocol
+      description: "The guide is a usable D-Bus reference for method calls, signals, subscriptions, and errors"
+      expected_outcome: "It states the bus name, object path, three interfaces, SetMany atomicity, the four signal signatures, arg0 match filtering, and the error namespace"
+      verification_method: "for s in 'org.theos.Session1' '/org/theos/Session1/Manager' 'org.theos.Session1.Manager' 'org.theos.Session1.Config' 'org.theos.Session1.Registry' 'SetMany' 'ConfigChanged(s,s,t,t,s,a{sv},as)' 'Persisted(s,t)' 'ConfigReloaded(t,as,as)' 'ConfigReloadFailed(s,s)' \"arg0='config.panel'\" 'org.theos.Session1.Error.'; do grep -F \"$s\" sessiond/docs/dbus-daemon-guide.md >/dev/null || exit 1; done && echo DBUS_PROTOCOL_OK"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: DBUS_PROTOCOL_OK
+
+    - id: crit-user-operations
+      description: "The guide explains the user-facing theosctl workflows"
+      expected_outcome: "Users can see get, set, reset, schema show, reload, flush, status, watch, durable semantics, and expected-revision conditional writes"
+      verification_method: "for s in 'theosctl get' 'theosctl set' 'theosctl reset' 'theosctl schema show' 'theosctl config reload' 'theosctl config flush' 'theosctl status' 'theosctl watch' '--wait-durable' '--expected-revision'; do grep -F -- \"$s\" sessiond/docs/dbus-daemon-guide.md >/dev/null || exit 1; done && echo USER_OPERATIONS_OK"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: USER_OPERATIONS_OK
+
+    - id: crit-application-integration
+      description: "The guide explains how applications subscribe, listen, and edit configuration safely"
+      expected_outcome: "It covers match rules, SessionSync ordering and events, revision gaps, instance changes, no polling, no retained history, SessionClient edits, and registry ownership"
+      verification_method: "for s in 'SessionSync::connect' 'SessionSync::subscribe' 'sync.next()' 'installs match rules before' 'from_revision' 'instance ID' 'does not poll' 'no retained history' 'SessionClient' 'mutation_options' 'Register' 'program_id'; do grep -F \"$s\" sessiond/docs/dbus-daemon-guide.md >/dev/null || exit 1; done && echo APPLICATION_INTEGRATION_OK"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: APPLICATION_INTEGRATION_OK
+
+    - id: crit-documentation-index
+      description: "The new guide is discoverable from the existing user-facing documentation"
+      expected_outcome: "README, user guide, CLI manual, and use cases link to dbus-daemon-guide.md"
+      verification_method: "for f in sessiond/README.md sessiond/docs/user-guide.md sessiond/docs/cli.md sessiond/docs/use-cases.md; do grep -F 'docs/dbus-daemon-guide.md' \"$f\" >/dev/null || grep -F 'dbus-daemon-guide.md' \"$f\" >/dev/null || exit 1; done && echo DOCUMENTATION_INDEX_OK"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: DOCUMENTATION_INDEX_OK
+
+    - id: crit-shell-examples
+      description: "Shell examples in the new guide are syntactically valid"
+      expected_outcome: "Every fenced sh code block passes sh -n"
+      verification_method: "awk '/^```sh$/ {inblock=1; next} /^```$/ {inblock=0} inblock {print}' sessiond/docs/dbus-daemon-guide.md > /tmp/opencode/dbus-daemon-guide-examples.sh && sh -n /tmp/opencode/dbus-daemon-guide-examples.sh && echo SHELL_EXAMPLES_OK"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: SHELL_EXAMPLES_OK
+
+    - id: crit-private-bus-smoke
+      description: "The documented isolated smoke check activates the daemon on a private bus"
+      expected_outcome: "theosctl status activates the installed daemon, JSON status is returned, busctl reports the owner, and no watcher warning appears"
+      verification_method: "set -e; ROOT=/tmp/opencode/theos-doc-smoke-verify; rm -rf \"$ROOT\"; mkdir -p \"$ROOT/data\" \"$ROOT/config/theos\"; BIN_SOURCE=sessiond/target/debug PREFIX=\"$ROOT/prefix\" BINDIR=\"$ROOT/prefix/bin\" XDG_DATA_HOME=\"$ROOT/data\" DBUS_SERVICES_DIR=\"$ROOT/data/dbus-1/services\" SYSTEMD_USER_DIR=\"$ROOT/data/systemd/user\" sh sessiond/scripts/install.sh >/dev/null; XDG_CONFIG_HOME=\"$ROOT/config\" XDG_DATA_HOME=\"$ROOT/data\" PATH=\"$ROOT/prefix/bin:$PATH\" dbus-run-session -- sh -c 'theosctl status --json && busctl --user status org.theos.Session1' > \"$ROOT/output.log\" 2>&1; grep -F '\"protocol_version\":\"1\"' \"$ROOT/output.log\" >/dev/null; grep -F 'Comm=theos-sessiond' \"$ROOT/output.log\" >/dev/null; if grep -F 'config watcher cannot start' \"$ROOT/output.log\"; then exit 1; fi; echo PRIVATE_BUS_SMOKE_OK"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: PRIVATE_BUS_SMOKE_OK
+
+    - id: crit-no-stale-claims
+      description: "Documentation no longer claims that activation or daemon packaging is absent"
+      expected_outcome: "No markdown file under sessiond says there is no D-Bus activation file, no shipped unit, or no daemon executable"
+      verification_method: "if grep -R -n -E 'no D-Bus activation file|no shipped.*activation|No unit, activation|no daemon executable' sessiond --include='*.md'; then exit 1; fi; echo NO_STALE_CLAIMS_OK"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: NO_STALE_CLAIMS_OK

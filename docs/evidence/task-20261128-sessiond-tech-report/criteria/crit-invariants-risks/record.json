@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-invariants-risks",
+  "task_id": "task-20261128-sessiond-tech-report",
+  "command": "python3 - <<'PY'\nfrom pathlib import Path\n\ntext = Path(\"sessiond/docs/technical-report.md\").read_text().lower()\nrequired = [\n    \"canonical authority\",\n    \"clients do not parse\",\n    \"daemon never writes\",\n    \"invalid reload\",\n    \"setmany\",\n    \"no-op\",\n    \"ownership\",\n    \"dormant\",\n    \"resynchron\",\n    \"durable\",\n    \"slow client\",\n    \"resource limit\",\n    \"native d-bus\",\n    \"no polling\",\n    \"risks and mitigations\",\n]\nmissing = [term for term in required if term not in text]\nprint(\"INVARIANTS_COMPLETE\" if not missing else \"INVARIANTS_MISSING=\" + \",\".join(missing))\nraise SystemExit(1 if missing else 0)\nPY",
+  "exit_status": 0,
+  "stdout": "INVARIANTS_COMPLETE",
+  "stderr": "",
+  "timestamp": "2026-11-28T19:13:26Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

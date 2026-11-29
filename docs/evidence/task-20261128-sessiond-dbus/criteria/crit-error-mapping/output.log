@@ -1,0 +1,24 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running tests/dbus_integration.rs (sessiond/target/debug/build/theos-sessiond/06feabf848cfd4e7/out/dbus_integration-06feabf848cfd4e7)
+
+running 1 test
+test error_mapping_uses_stable_protocol_codes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.03s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (sessiond/target/debug/build/theos-sessiond/888c38f35b25409f/out/theos_sessiond-888c38f35b25409f)
+
+running 9 tests
+test dbus::tests::oversized_payloads_are_rejected_before_conversion ... ok
+test dbus::tests::mutation_options_accept_both_supported_fields ... ok
+test dbus::tests::schemas_round_trip_through_a_sv ... ok
+test dbus::tests::schema_wire_decoding_covers_optional_fields_and_errors ... ok
+test dbus::tests::session_errors_expose_stable_codes ... ok
+test dbus::tests::unknown_mutation_options_are_rejected ... ok
+test dbus::tests::values_round_trip_through_native_variants ... ok
+test dbus::tests::wire_bounds_and_config_maps_are_checked ... ok
+test dbus::tests::variant_conversion_covers_widths_and_rejections ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 66 filtered out; finished in 0.01s
+

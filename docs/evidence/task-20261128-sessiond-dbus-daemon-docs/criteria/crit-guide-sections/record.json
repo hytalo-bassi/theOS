@@ -1,0 +1,26 @@
+{
+  "criterion_id": "crit-guide-sections",
+  "task_id": "task-20261128-sessiond-dbus-daemon-docs",
+  "command": "for s in '## D-Bus service' '## Standalone daemon' '## Start it' '## Stop it' '## Test it' '## For users' '## For applications'; do grep -F \"$s\" sessiond/docs/dbus-daemon-guide.md >/dev/null || exit 1; done && echo GUIDE_SECTIONS_OK",
+  "exit_status": 0,
+  "stdout": "GUIDE_SECTIONS_OK",
+  "stderr": "",
+  "timestamp": "2026-11-29T00:08:27Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "Makefile",
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

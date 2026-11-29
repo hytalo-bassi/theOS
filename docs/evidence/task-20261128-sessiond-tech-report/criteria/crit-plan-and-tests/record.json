@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-plan-and-tests",
+  "task_id": "task-20261128-sessiond-tech-report",
+  "command": "python3 - <<'PY'\nfrom pathlib import Path\n\ntext = Path(\"sessiond/docs/technical-report.md\").read_text()\nrequired = [\"Module structure\", \"Testing strategy\", \"Staged roadmap\"]\nrequired += [\"Phase %d\" % n for n in range(10)]\nmissing = [term for term in required if term not in text]\nprint(\"PLAN_COMPLETE\" if not missing else \"PLAN_MISSING=\" + \",\".join(missing))\nraise SystemExit(1 if missing else 0)\nPY",
+  "exit_status": 0,
+  "stdout": "PLAN_COMPLETE",
+  "stderr": "",
+  "timestamp": "2026-11-28T19:13:28Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

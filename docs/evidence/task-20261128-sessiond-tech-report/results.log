@@ -1,0 +1,9 @@
+task-20261128-sessiond-tech-report/crit-report-present/crit-report-present: pass
+task-20261128-sessiond-tech-report/crit-architecture-mapping/crit-architecture-mapping: pass
+task-20261128-sessiond-tech-report/crit-invariants-risks/crit-invariants-risks: pass
+task-20261128-sessiond-tech-report/crit-dependency-matrix/crit-dependency-matrix: pass
+task-20261128-sessiond-tech-report/crit-quickshell-evidence/crit-quickshell-evidence: pass
+task-20261128-sessiond-tech-report/crit-measurement-method/crit-measurement-method: pass
+task-20261128-sessiond-tech-report/crit-plan-and-tests/crit-plan-and-tests: pass
+task-20261128-sessiond-tech-report/crit-no-daemon-code/crit-no-daemon-code: fail
+STATUS: IMPLEMENTED, VERIFICATION FAILED

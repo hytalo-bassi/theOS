@@ -1,0 +1,8 @@
+crit-report-present: pass
+crit-architecture-mapping: pass
+crit-invariants-risks: pass
+crit-dependency-matrix: pass
+crit-quickshell-evidence: pass
+crit-measurement-method: pass
+crit-plan-and-tests: pass
+crit-no-daemon-code: fail

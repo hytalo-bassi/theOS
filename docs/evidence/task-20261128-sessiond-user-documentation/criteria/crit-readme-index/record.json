@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-readme-index",
+  "task_id": "task-20261128-sessiond-user-documentation",
+  "command": "for f in docs/user-guide.md docs/cli.md docs/use-cases.md docs/limitations.md docs/performance.md; do grep -F \"$f\" sessiond/README.md >/dev/null || exit 1; done && echo README_INDEX_COMPLETE",
+  "exit_status": 0,
+  "stdout": "README_INDEX_COMPLETE",
+  "stderr": "",
+  "timestamp": "2026-11-28T23:01:04Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

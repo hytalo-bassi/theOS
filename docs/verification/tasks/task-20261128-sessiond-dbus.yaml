@@ -1,0 +1,109 @@
+task:
+  id: task-20261128-sessiond-dbus
+  description: "Implement Phase 3 D-Bus service, interfaces, methods, signals, errors, snapshot retrieval, registry and mutation API for theos-sessiond"
+  source_paths:
+    - sessiond/Cargo.toml
+    - sessiond/Cargo.lock
+    - sessiond/src
+    - sessiond/tests
+    - sessiond/README.md
+    - sessiond/docs/technical-report.md
+  criteria:
+    - id: crit-protocol-shape
+      description: "The service exposes the specified name, object path, interfaces, methods and exact wire signatures"
+      expected_outcome: "Private-bus integration tests confirm service ownership, introspection data and all method/signal signatures"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration protocol_shape_matches_architecture"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-snapshot-retrieval
+      description: "Snapshot, key reads, schema reads and layer reads return native bounded values and revision chains"
+      expected_outcome: "Snapshot, Get, GetSchema and GetLayers tests pass on a private bus"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration snapshot_and_read_methods_return_native_values"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-mutations-signals
+      description: "Set, SetMany and Reset delegate to the store and emit ordered ConfigChanged signals without no-op revisions"
+      expected_outcome: "Mutation, signal ordering, atomicity and no-op tests pass on a private bus"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration mutations_are_thin_delegates_with_ordered_signals"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-registry-ownership
+      description: "Register and Unregister enforce well-known program ownership and update namespace presence without deleting values"
+      expected_outcome: "Registration, re-registration, ownership conflict and disappearance tests pass on a private bus"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration registry_enforces_program_ownership_and_presence"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-error-mapping
+      description: "Engine failures are exposed as stable org.theos.Session1.Error codes without implementation details"
+      expected_outcome: "All specified error codes are observed on invalid calls and adapter conversion tests pass"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration error_mapping_uses_stable_protocol_codes && cargo test --manifest-path sessiond/Cargo.toml --lib dbus::tests"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-durability-api
+      description: "Flush, wait_durable and Persisted report applied and durable state distinctly through D-Bus"
+      expected_outcome: "Durability tests pass on a private bus and no filesystem work occurs in interface method bodies"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml --test dbus_integration durability_methods_report_applied_and_durable_state"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-earlier-phase-regression
+      description: "Phase 1 and Phase 2 tests remain part of the same full Rust suite"
+      expected_outcome: "The complete crate test suite, including engine and persistence integration tests, exits 0"
+      verification_method: "cargo test --manifest-path sessiond/Cargo.toml"
+      evidence_type: unit
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: "test result: ok"
+
+    - id: crit-build-quality
+      description: "Formatting, linting and dependency policy checks pass"
+      expected_outcome: "rustfmt and clippy -D warnings pass; zbus uses zruntime and does not enable Tokio"
+      verification_method: "cargo fmt --manifest-path sessiond/Cargo.toml --all -- --check && cargo clippy --manifest-path sessiond/Cargo.toml --all-targets -- -D warnings && if cargo tree --manifest-path sessiond/Cargo.toml -e normal | grep -E '^.*tokio v'; then echo TOKIO_FOUND; exit 1; else echo NO_TOKIO_DEPENDENCY; fi"
+      evidence_type: build
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: NO_TOKIO_DEPENDENCY
+
+    - id: crit-docs-updated
+      description: "Documentation records Phase 3 implementation status and limitations"
+      expected_outcome: "README and technical report describe the D-Bus façade and its current scope"
+      verification_method: "grep -F 'Phase 3 D-Bus API is implemented' sessiond/README.md && grep -F 'Phase 3 D-Bus API is tracked separately' sessiond/docs/technical-report.md && echo DOC_STATUS_UPDATED"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: DOC_STATUS_UPDATED

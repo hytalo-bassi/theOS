@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-schema-persistence",
+  "task_id": "task-20261128-sessiond-schema-lifecycle",
+  "command": "cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration schema_registration_writes_file_immediately && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration registered_schema_survives_restart_without_owner_presence && cargo test --manifest-path sessiond/Cargo.toml --test persistence_integration corrupt_schema_keeps_namespace_dormant_and_values_preserved",
+  "exit_status": 0,
+  "stdout": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running tests/persistence_integration.rs (sessiond/target/debug/build/theos-sessiond/05bee7c7037606c8/out/persistence_integration-05bee7c7037606c8)\n\nrunning 1 test\ntest schema_registration_writes_file_immediately ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.01s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running tests/persistence_integration.rs (sessiond/target/debug/build/theos-sessiond/05bee7c7037606c8/out/persistence_integration-05bee7c7037606c8)\n\nrunning 1 test\ntest registered_schema_survives_restart_without_owner_presence ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s\n     Running tests/persistence_integration.rs (sessiond/target/debug/build/theos-sessiond/05bee7c7037606c8/out/persistence_integration-05bee7c7037606c8)\n\nrunning 1 test\ntest corrupt_schema_keeps_namespace_dormant_and_values_preserved ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s",
+  "stderr": "",
+  "timestamp": "2026-11-28T21:11:51Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

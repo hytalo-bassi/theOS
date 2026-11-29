@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-dependency-matrix",
+  "task_id": "task-20261128-sessiond-tech-report",
+  "command": "python3 - <<'PY'\nfrom pathlib import Path\n\ntext = Path(\"sessiond/docs/technical-report.md\").read_text()\nrequired = [\n    \"zbus 6.5.0\",\n    \"serde-saphyr 2.2.0\",\n    \"yaml-rust2 0.13.2\",\n    \"notify 9.0.0\",\n    \"clap 4.6.10\",\n    \"serde_yaml\",\n    \"serde_yml\",\n    \"Rejected alternatives\",\n]\nmissing = [term for term in required if term not in text]\nprint(\"DEPENDENCY_MATRIX_COMPLETE\" if not missing else \"DEPENDENCY_MATRIX_MISSING=\" + \",\".join(missing))\nraise SystemExit(1 if missing else 0)\nPY",
+  "exit_status": 0,
+  "stdout": "DEPENDENCY_MATRIX_COMPLETE",
+  "stderr": "",
+  "timestamp": "2026-11-28T19:13:27Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

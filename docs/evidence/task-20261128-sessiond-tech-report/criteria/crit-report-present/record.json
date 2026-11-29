@@ -1,0 +1,25 @@
+{
+  "criterion_id": "crit-report-present",
+  "task_id": "task-20261128-sessiond-tech-report",
+  "command": "test -s sessiond/docs/technical-report.md && grep -q '^# Theos Session Manager \u2014 Technical Report' sessiond/docs/technical-report.md && printf 'REPORT_PRESENT\\n'",
+  "exit_status": 0,
+  "stdout": "REPORT_PRESENT",
+  "stderr": "",
+  "timestamp": "2026-11-28T19:13:26Z",
+  "git_commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+  "source_state": {
+    "commit": "6967d31220c1ae74271aa12dd4e549c4bf20ac16",
+    "modified_files": [
+      "docs/enforcement.md",
+      "scripts/agent/test_enforcement.py",
+      "scripts/agent/verify.sh",
+      "shell/topbar/modules/Volume.qml",
+      "shell/topbar/modules/Wifi.qml"
+    ],
+    "dirty": true
+  },
+  "artifacts": [],
+  "mandatory": true,
+  "verdict": "pass",
+  "evidence_valid": true
+}

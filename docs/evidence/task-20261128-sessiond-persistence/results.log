@@ -1,0 +1,9 @@
+task-20261128-sessiond-persistence/crit-yaml-policy/crit-yaml-policy: pass
+task-20261128-sessiond-persistence/crit-atomic-writes/crit-atomic-writes: pass
+task-20261128-sessiond-persistence/crit-coalescing-flush/crit-coalescing-flush: pass
+task-20261128-sessiond-persistence/crit-recovery/crit-recovery: pass
+task-20261128-sessiond-persistence/crit-crash-and-rapid-mutations/crit-crash-and-rapid-mutations: pass
+task-20261128-sessiond-persistence/crit-phase-one-regression/crit-phase-one-regression: pass
+task-20261128-sessiond-persistence/crit-static-checks/crit-static-checks: fail
+task-20261128-sessiond-persistence/crit-docs-updated/crit-docs-updated: pass
+STATUS: IMPLEMENTED, VERIFICATION FAILED

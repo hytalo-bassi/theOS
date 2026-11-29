@@ -1,0 +1,9 @@
+crit-protocol-shape: pass
+crit-snapshot-retrieval: pass
+crit-mutations-signals: pass
+crit-registry-ownership: pass
+crit-error-mapping: pass
+crit-durability-api: pass
+crit-earlier-phase-regression: pass
+crit-build-quality: pass
+crit-docs-updated: pass

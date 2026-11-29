@@ -26,7 +26,7 @@ ShellRoot {
     Binding {
         target: Niri
         property: "widthTolerance"
-        value: Config.data.bar?.["width-tolerance"] ?? 0
+        value: Config.widthTolerance
     }
 
     Connections {
@@ -61,7 +61,8 @@ ShellRoot {
         function toggleForce(): void { root.forceTopbarInScreen = !root.forceTopbarInScreen; }
         function status(): string {
             return "force=" + root.forceTopbarInScreen + " fullscreen=" + Niri.fullscreenActive
-                + " hidden=" + root.barHidden;
+                + " hidden=" + root.barHidden
+                + " config=" + Config.source + "/" + Config.status;
         }
     }
 
