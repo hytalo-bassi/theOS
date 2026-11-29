@@ -52,8 +52,10 @@ The boundaries are intentional:
 - **sessiond is an optional canonical authority, not a mandatory daemon.** The
   top bar can use it for one canonical configuration source, or stay fully
   local. Niri and `osd` continue to own their own configuration.
-- **There is no shared icon store.** Colors remain local to QML modules in this
-  task; `accent` and `foreground` are intentionally deferred.
+- **There is no shared icon store.** Top-bar modules do receive a shared style
+  object from their parent (`foreground`, `accent`, font size, tooltip colors and
+  spacing, and hover delay), but each module keeps its own defaults and its own
+  option keys.
 
 See [`docs/architecture.md`](docs/architecture.md) for data flow, install
 layout, testing boundaries, and design constraints. OSD internals (IPC
@@ -206,8 +208,19 @@ switches the layout and shows the OSD.
   - Set `TOPBAR_CONFIG=/path/to/config.yaml` before starting Quickshell to use
     an alternate selector/config file.
   - To add a module, create `modules/MyModule.qml` with a
-    `property var options: ({})` and reference `my-module` in the layout.
-    Module-level options remain module-owned; no module config was redesigned.
+    `property var options: ({})`, a `property var style: ({})`, and reference
+    `my-module` in the layout. Module-level options remain module-owned; no
+    module config was redesigned.
+   - **Shared module style** — an optional top-level `style:` map in
+     `config.yaml` (or the matching `config.quickshell_topbar` keys in sessiond
+     mode) supplies `foreground`, `accent`, `font-size`, `tooltip-bg`,
+     `tooltip-fg`, `tooltip-margin`, `tooltip-edge-margin`, `tooltip-pad-x`,
+     `tooltip-pad-y`, `tooltip-radius`, `tooltip-slide`, and `hover-delay` to
+     every loaded module. `Slot.qml` forwards only the keys present in the
+     parent data; a module uses its own QML default for every missing key. A
+     module's existing option keys (for example `font-size` or `tooltip-bg`)
+     still take precedence over the shared value. Inspect the effective values
+     with `qs ipc -c topbar call topbar moduleStyle <module-name>`.
 - **OSD appearance** — edit `~/.config/osd/config.yaml`. Every field is
   optional; see [`osd/config.example.yaml`](osd/config.example.yaml) and
   [`osd/README.md`](osd/README.md). Use `osd --config PATH ...` for an alternate
@@ -219,9 +232,10 @@ switches the layout and shows the OSD.
   keyboard glyph or the PNG/SVG file at `icon.path`. The top bar resolves
   application icons through `Quickshell.iconPath`, which follows the system
   freedesktop icon theme, and uses text labels for its modules.
-- **Colors** — top-bar colors are defined in the QML modules, OSD colors in
-  `~/.config/osd/config.yaml`, and Niri colors in `niri/layout.kdl`. There is no
-  unified theme engine yet.
+- **Colors** — top-bar modules define their own fallbacks, but a shared
+  `style:` map can override their foreground, accent, font size, tooltip, and
+  hover-delay defaults. OSD colors live in `~/.config/osd/config.yaml` and Niri
+  colors in `niri/layout.kdl`. There is no unified theme engine yet.
 
 If you already have a Niri configuration, `make install` will skip conflicting
 files. Merge the `Alt+Space` bind from `niri/binds.kdl` and the `startup.kdl`

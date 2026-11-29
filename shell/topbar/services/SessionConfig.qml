@@ -51,6 +51,18 @@ Item {
         volume_step: "modules.volume.step",
         volume_max_volume: "modules.volume.max-volume",
         battery_low_threshold: "modules.battery.low-threshold",
+        foreground: "style.foreground",
+        accent: "style.accent",
+        font_size: "style.font-size",
+        tooltip_background: "style.tooltip-bg",
+        tooltip_foreground: "style.tooltip-fg",
+        tooltip_margin: "style.tooltip-margin",
+        tooltip_edge_margin: "style.tooltip-edge-margin",
+        tooltip_pad_x: "style.tooltip-pad-x",
+        tooltip_pad_y: "style.tooltip-pad-y",
+        tooltip_radius: "style.tooltip-radius",
+        tooltip_slide: "style.tooltip-slide",
+        hover_delay: "style.hover-delay",
         icons: "icons"
     })
 
@@ -131,6 +143,24 @@ Item {
                 && value >= 0.0 && value <= 10.0;
         case "battery_low_threshold":
             return Number.isInteger(value) && value >= 0 && value <= 100;
+        case "foreground":
+        case "accent":
+        case "tooltip_background":
+        case "tooltip_foreground":
+            return typeof value === "string" && value.length > 0 && value.length <= 64;
+        case "font_size":
+            return Number.isInteger(value) && value >= 1 && value <= 72;
+        case "tooltip_margin":
+            return Number.isInteger(value) && value >= 0 && value <= 128;
+        case "tooltip_edge_margin":
+        case "tooltip_pad_x":
+        case "tooltip_pad_y":
+        case "tooltip_radius":
+            return Number.isInteger(value) && value >= 0 && value <= 64;
+        case "tooltip_slide":
+            return Number.isInteger(value) && value >= 0 && value <= 128;
+        case "hover_delay":
+            return Number.isInteger(value) && value >= 0 && value <= 10000;
         case "icons":
             return value !== null && typeof value === "object" && !Array.isArray(value);
         default:

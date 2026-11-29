@@ -77,7 +77,7 @@ report_unknown() {
     done
 }
 
-report_unknown "top-level key" "." configuration left center right bar modules icons
+report_unknown "top-level key" "." configuration left center right bar modules style icons
 report_unknown "bar key" ".bar" height font width-tolerance
 report_unknown "module" ".modules" wifi volume battery
 
@@ -95,6 +95,10 @@ for module in wifi volume battery; do
     esac
 done
 
+report_unknown "style key" ".style" foreground accent font-size tooltip-bg \
+    tooltip-fg tooltip-margin tooltip-edge-margin tooltip-pad-x tooltip-pad-y \
+    tooltip-radius tooltip-slide hover-delay
+
 transfer "$namespace.height" '.bar.height' int
 transfer "$namespace.font" '.bar.font' string
 transfer "$namespace.width_tolerance" '.bar["width-tolerance"]' int
@@ -107,6 +111,18 @@ transfer "$namespace.wifi_on_click" '.modules.wifi["on-click"]' json
 transfer "$namespace.volume_step" '.modules.volume.step' float
 transfer "$namespace.volume_max_volume" '.modules.volume["max-volume"]' float
 transfer "$namespace.battery_low_threshold" '.modules.battery["low-threshold"]' int
+transfer "$namespace.foreground" '.style.foreground' string
+transfer "$namespace.accent" '.style.accent' string
+transfer "$namespace.font_size" '.style["font-size"]' int
+transfer "$namespace.tooltip_background" '.style["tooltip-bg"]' string
+transfer "$namespace.tooltip_foreground" '.style["tooltip-fg"]' string
+transfer "$namespace.tooltip_margin" '.style["tooltip-margin"]' int
+transfer "$namespace.tooltip_edge_margin" '.style["tooltip-edge-margin"]' int
+transfer "$namespace.tooltip_pad_x" '.style["tooltip-pad-x"]' int
+transfer "$namespace.tooltip_pad_y" '.style["tooltip-pad-y"]' int
+transfer "$namespace.tooltip_radius" '.style["tooltip-radius"]' int
+transfer "$namespace.tooltip_slide" '.style["tooltip-slide"]' int
+transfer "$namespace.hover_delay" '.style["hover-delay"]' int
 transfer "$namespace.icons" '.icons' json
 
 printf 'migration: %s value(s) transferred\n' "$transferred"

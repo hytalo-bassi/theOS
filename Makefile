@@ -74,6 +74,7 @@ check-config:
 	@sh -n "$(INSTALL_FILE)" && echo "ok: $(INSTALL_FILE)"
 	@sh -n scripts/migrate-topbar-config.sh && echo "ok: scripts/migrate-topbar-config.sh"
 	@sh -n scripts/agent/check-topbar-sessiond.sh && echo "ok: scripts/agent/check-topbar-sessiond.sh"
+	@sh -n scripts/agent/check-topbar-module-style.sh && echo "ok: scripts/agent/check-topbar-module-style.sh"
 	@if command -v bash >/dev/null 2>&1; then \
 		bash -n "$(NIRI_SRC)/scripts/layout-switch-osd" \
 			&& echo "ok: $(NIRI_SRC)/scripts/layout-switch-osd"; \

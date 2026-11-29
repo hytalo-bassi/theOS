@@ -93,6 +93,21 @@ mode the same watcher re-parses local values.
 file (`WindowName.qml`) under `modules/`. A missing module logs a warning
 instead of crashing the bar.
 
+### Module style
+
+`Config.qml` normalizes the optional top-level `style:` map into camelCase
+module properties and `Slot.qml` forwards only the keys the parent actually
+supplies. Each module declares those properties with its own QML defaults, so
+a missing parent key leaves the module default in force. Existing per-module
+options are applied first: `options["font-size"]` beats `style.fontSize`, which
+beats the module's own `13`. The shared keys are `foreground`, `accent`,
+`font-size`, `tooltip-bg`, `tooltip-fg`, `tooltip-margin`,
+`tooltip-edge-margin`, `tooltip-pad-x`, `tooltip-pad-y`, `tooltip-radius`,
+`tooltip-slide`, and `hover-delay`. In sessiond mode the canonical snake_case
+keys (for example `tooltip_background`) are validated by the schema and mapped
+to the same `style.*` local paths. `qs ipc -c topbar call topbar moduleStyle
+<module-name>` reports the effective values for a loaded module.
+
 ## Configuration ownership
 
 | File | Owner | Format | Alternate path |
@@ -127,7 +142,8 @@ failed reload as a value change.
 
 Migration from an existing local file is explicit and one-shot:
 `scripts/migrate-topbar-config.sh` reads the local config, calls `theosctl set`
-for mapped leaves, and reports unknown keys without editing the local file.
+for mapped leaves (including the shared `style:` keys), and reports unknown
+keys without editing the local file.
 The top bar itself never performs this transfer, so canonical values are not
 repeatedly overwritten from local state.
 
@@ -174,6 +190,7 @@ make install PREFIX=/tmp/theos/.local CONFIG_HOME=/tmp/theos/.config
 | Live OSD surface tests | `OSD_LIVE_TESTS=1 cargo test ... --test live` | A real Wayland session |
 | Top-bar validation | `qs -c topbar` and `qs log -c topbar` | Niri, Quickshell, `yq` |
 | Top-bar sessiond task | `make verify-task TASK_ID=task-20261128-topbar-sessiond-config` | Rust binaries, `dbus-daemon`, `yq`, `python3` |
+| Top-bar module style task | `make verify-task TASK_ID=task-20261128-topbar-module-style` | Quickshell, Rust binaries, `dbus-daemon`, `yq`, `python3` |
 
 Rust tests never import or start Quickshell, and Quickshell has no automated
 test suite in this repository. This keeps the Rust test loop fast and prevents

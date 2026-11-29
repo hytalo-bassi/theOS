@@ -6,22 +6,25 @@ import qs.components
 StyledText {
     id: wifi
     property var options: ({})
+    property var style: ({})
 
-    // ── Config (override any of these through `options`) ──────────────
-    readonly property int    fontSize:      options["font-size"]           ?? 13
-
-    readonly property color  colorNormal:   options["color-normal"]        ?? "#cccccc"
+    // ── Config (override any of these through `options` or parent style) ──
+    readonly property color  foreground:    options["color-normal"]        ?? style.foreground ?? "#cccccc"
+    readonly property color  accent:        style.accent                  ?? "#d0d0d0"
+    readonly property color  colorNormal:   foreground
     readonly property color  colorOff:      options["color-off"]           ?? "#888888"
-    readonly property color  tipBackground: options["tooltip-bg"]          ?? "#202020"
-    readonly property color  tipForeground: options["tooltip-fg"]          ?? colorNormal
 
-    readonly property int    tipMargin:     options["tooltip-margin"]      ?? 15
-    readonly property int    tipEdgeMargin: options["tooltip-edge-margin"] ?? 4
-    readonly property int    tipPadX:       options["tooltip-pad-x"]       ?? 10
-    readonly property int    tipPadY:       options["tooltip-pad-y"]       ?? 5
-    readonly property int    tipRadius:     options["tooltip-radius"]      ?? 8
-    readonly property int    tipSlide:      options["tooltip-slide"]       ?? 10
-    readonly property int    hoverDelay:    options["hover-delay"]         ?? 400
+    readonly property int    fontSize:      options["font-size"]           ?? style.fontSize ?? 13
+
+    readonly property color  tooltipBackground: options["tooltip-bg"]     ?? style.tooltipBackground ?? "#202020"
+    readonly property color  tooltipForeground: options["tooltip-fg"]     ?? style.tooltipForeground ?? foreground
+    readonly property int    tooltipMargin:     options["tooltip-margin"] ?? style.tooltipMargin ?? 15
+    readonly property int    tooltipEdgeMargin: options["tooltip-edge-margin"] ?? style.tooltipEdgeMargin ?? 4
+    readonly property int    tooltipPadX:       options["tooltip-pad-x"]  ?? style.tooltipPadX ?? 10
+    readonly property int    tooltipPadY:       options["tooltip-pad-y"]  ?? style.tooltipPadY ?? 5
+    readonly property int    tooltipRadius:     options["tooltip-radius"] ?? style.tooltipRadius ?? 8
+    readonly property int    tooltipSlide:      options["tooltip-slide"]  ?? style.tooltipSlide ?? 10
+    readonly property int    hoverDelay:        options["hover-delay"]    ?? style.hoverDelay ?? 400
 
     readonly property string labelDisconnected: options["label-disconnected"] ?? "Disconnected"
     readonly property string tipSeparator:     options["tooltip-separator"]  ?? " • "
@@ -49,19 +52,19 @@ StyledText {
     color: connected ? colorNormal : colorOff
 
     Tooltip {
-        margin: wifi.tipMargin
-        edgeMargin: wifi.tipEdgeMargin
-        padX: wifi.tipPadX
-        padY: wifi.tipPadY
-        radius: wifi.tipRadius
-        slide: wifi.tipSlide
+        margin: wifi.tooltipMargin
+        edgeMargin: wifi.tooltipEdgeMargin
+        padX: wifi.tooltipPadX
+        padY: wifi.tooltipPadY
+        radius: wifi.tooltipRadius
+        slide: wifi.tooltipSlide
         hoverDelay: wifi.hoverDelay
-        background: wifi.tipBackground
+        background: wifi.tooltipBackground
 
         Text {
             text: !wifi.connected ? wifi.labelDisconnected : (wifi.ssid !== "" ? wifi.ssid + wifi.tipSeparator : "") + wifi.signal + "%"
             font: wifi.font
-            color: wifi.tipForeground
+            color: wifi.tooltipForeground
         }
     }
 

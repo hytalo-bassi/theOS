@@ -21,6 +21,7 @@ Singleton {
     property bool manualParseRequested: true
     property var manualData: ({})
     property var sessionData: ({})
+    property var loadedModules: ({})
 
     readonly property var builtinDefaults: ({
         left: ["window-name"],
@@ -45,7 +46,38 @@ Singleton {
                 "low-threshold": 20
             }
         },
+        style: {
+            foreground: "#cccccc",
+            accent: "#d0d0d0",
+            "font-size": 13,
+            "tooltip-bg": "#202020",
+            "tooltip-fg": "#cccccc",
+            "tooltip-margin": 15,
+            "tooltip-edge-margin": 4,
+            "tooltip-pad-x": 10,
+            "tooltip-pad-y": 5,
+            "tooltip-radius": 8,
+            "tooltip-slide": 10,
+            "hover-delay": 400
+        },
         icons: {}
+    })
+
+    // Parent-provided style keys use the config file's hyphenated names.
+    // Modules receive camelCase properties so their own defaults stay in QML.
+    readonly property var styleKeys: ({
+        foreground: "foreground",
+        accent: "accent",
+        "font-size": "fontSize",
+        "tooltip-bg": "tooltipBackground",
+        "tooltip-fg": "tooltipForeground",
+        "tooltip-margin": "tooltipMargin",
+        "tooltip-edge-margin": "tooltipEdgeMargin",
+        "tooltip-pad-x": "tooltipPadX",
+        "tooltip-pad-y": "tooltipPadY",
+        "tooltip-radius": "tooltipRadius",
+        "tooltip-slide": "tooltipSlide",
+        "hover-delay": "hoverDelay"
     })
 
     property var data: root.source === "manual"
@@ -80,6 +112,39 @@ Singleton {
     property string manualStatusDetail: ""
 
     function optionsFor(name) { return data.modules?.[name] ?? ({}); }
+
+    // Only keys actually supplied by the parent are forwarded. Missing keys
+    // stay absent so each module's own QML default remains authoritative.
+    function styleFor(name) {
+        const source = data.style ?? ({});
+        const out = {};
+        for (const key of Object.keys(root.styleKeys)) {
+            if (Object.prototype.hasOwnProperty.call(source, key))
+                out[root.styleKeys[key]] = source[key];
+        }
+        return out;
+    }
+
+    function registerModule(name, item) { root.loadedModules[name] = item; }
+
+    function unregisterModule(name, item) {
+        if (root.loadedModules[name] === item)
+            delete root.loadedModules[name];
+    }
+
+    // Stable diagnostic string used by `qs ipc call topbar moduleStyle <name>`.
+    function moduleStyleReport(name) {
+        const item = root.loadedModules[name];
+        if (!item)
+            return "unavailable";
+        const keys = [
+            "foreground", "accent", "fontSize",
+            "tooltipBackground", "tooltipForeground",
+            "tooltipMargin", "tooltipEdgeMargin", "tooltipPadX", "tooltipPadY",
+            "tooltipRadius", "tooltipSlide", "hoverDelay"
+        ];
+        return keys.map(key => key + "=" + item[key]).join(" ");
+    }
 
     function lastLine(text) {
         const lines = String(text || "").trim().split(/\r?\n/);

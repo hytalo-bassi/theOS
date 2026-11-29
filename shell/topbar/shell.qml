@@ -64,6 +64,9 @@ ShellRoot {
                 + " hidden=" + root.barHidden
                 + " config=" + Config.source + "/" + Config.status;
         }
+        function moduleStyle(name: string): string {
+            return Config.moduleStyleReport(name);
+        }
     }
 
     // ---------- the bar ----------
