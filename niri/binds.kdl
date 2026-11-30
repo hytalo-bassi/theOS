@@ -5,6 +5,9 @@ binds {
     Mod+T { spawn "alacritty"; }
     Mod+D { spawn "firefox"; }
 
+    // Resident launcher (controlled through its existing Quickshell IPC)
+    Mod+Space { spawn-sh "qs ipc -c launcher call -- launcher toggle"; }
+
     // Window management
     Mod+Q { close-window; }
     Mod+F { maximize-column; }

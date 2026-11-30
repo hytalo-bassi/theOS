@@ -1,1 +1,2 @@
 spawn-at-startup "qs" "-n" "-d" "-c" "topbar"
+spawn-at-startup "qs" "-n" "-d" "-c" "launcher"

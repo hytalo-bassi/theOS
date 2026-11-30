@@ -44,10 +44,13 @@ DATA_HOME ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)
 DBUS_SERVICES_DIR ?= $(DATA_HOME)/dbus-1/services
 SYSTEMD_USER_DIR ?= $(DATA_HOME)/systemd/user
 SCHEMA_DIR ?= $(DATA_HOME)/theos/schemas.d
+SESSIOND_SCHEMA := sessiond/schemas/config.launcher.json
 
 NIRI_SRC := niri
 QS_SRC := shell/topbar
 QS_DEST := $(CONFIG_HOME)/quickshell/topbar
+QS_LAUNCHER_SRC := shell/launcher
+QS_LAUNCHER_DEST := $(CONFIG_HOME)/quickshell/launcher
 
 INSTALL_FILE := $(CURDIR)/scripts/install-file.sh
 
@@ -71,10 +74,13 @@ check-config:
 	}
 	@yq -e '.' "$(OSD_EXAMPLE)" >/dev/null && echo "ok: $(OSD_EXAMPLE)"
 	@yq -e '.' "$(QS_SRC)/config.yaml" >/dev/null && echo "ok: $(QS_SRC)/config.yaml"
+	@yq -e '.' "$(QS_LAUNCHER_SRC)/config.yaml" >/dev/null && echo "ok: $(QS_LAUNCHER_SRC)/config.yaml"
+	@python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$(SESSIOND_SCHEMA)" >/dev/null && echo "ok: $(SESSIOND_SCHEMA)"
 	@sh -n "$(INSTALL_FILE)" && echo "ok: $(INSTALL_FILE)"
 	@sh -n scripts/migrate-topbar-config.sh && echo "ok: scripts/migrate-topbar-config.sh"
 	@sh -n scripts/agent/check-topbar-sessiond.sh && echo "ok: scripts/agent/check-topbar-sessiond.sh"
 	@sh -n scripts/agent/check-topbar-module-style.sh && echo "ok: scripts/agent/check-topbar-module-style.sh"
+	@sh -n scripts/agent/check-launcher.sh && echo "ok: scripts/agent/check-launcher.sh"
 	@if command -v bash >/dev/null 2>&1; then \
 		bash -n "$(NIRI_SRC)/scripts/layout-switch-osd" \
 			&& echo "ok: $(NIRI_SRC)/scripts/layout-switch-osd"; \
@@ -121,6 +127,12 @@ install: build
 	while IFS= read -r src; do \
 		rel=$${src#$(QS_SRC)/}; \
 		FORCE=$(FORCE) "$(INSTALL_FILE)" "$$src" "$(QS_DEST)/$$rel"; \
+	done < "$$tmp"
+	@set -e; tmp=$$(mktemp); trap 'rm -f "$$tmp"' 0; \
+	find "$(QS_LAUNCHER_SRC)" -type f -print > "$$tmp"; \
+	while IFS= read -r src; do \
+		rel=$${src#$(QS_LAUNCHER_SRC)/}; \
+		FORCE=$(FORCE) "$(INSTALL_FILE)" "$$src" "$(QS_LAUNCHER_DEST)/$$rel"; \
 	done < "$$tmp"
 
 install-sessiond: build-sessiond

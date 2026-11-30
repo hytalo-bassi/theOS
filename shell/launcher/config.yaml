@@ -1,0 +1,30 @@
+# Local launcher configuration.
+#
+# configuration.source selects the effective source:
+#   sessiond - canonical. This file is read only to resolve the selector.
+#   manual   - only this file is read; no sessiond transport is started.
+# LAUNCHER_CONFIG overrides this file path at runtime.
+configuration:
+  source: sessiond
+
+appearance:
+  accent-color: "#7fc8ff"
+  foreground-color: "#cccccc"
+  background-color: "#16181c"
+  corner-radius: 14
+  icon-size: 44
+  font-size: 13
+
+background:
+  blur: false
+  opacity: 0.94
+
+content:
+  columns: 5
+  max-results: 60
+  views: [all, favorites, recent, power]
+  bottom-actions: [all, favorites, recent, power]
+
+features:
+  power: true
+  power-actions: [lock, logout, suspend, reboot, shutdown]

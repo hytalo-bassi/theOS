@@ -10,9 +10,9 @@ configuration and tooling layer around three independent projects:
 | Component | Responsibility | Configuration |
 | --- | --- | --- |
 | **Niri** | Scrollable-tiling Wayland compositor: windows, workspaces, input, outputs, keybinds | `~/.config/niri/*.kdl` |
-| **Quickshell** | Persistent, reactive UI: the top bar | `~/.config/quickshell/topbar/config.yaml` and QML |
+| **Quickshell** | Persistent, reactive UI: the top bar and the resident application launcher | `~/.config/quickshell/topbar/` and `~/.config/quickshell/launcher/` |
 | **osd** | Transient native Wayland on-screen display for keyboard-layout changes | `~/.config/osd/config.yaml` |
-| **theos-sessiond** | Optional canonical configuration authority for the top bar | `$XDG_CONFIG_HOME/theos/config.yaml` |
+| **theos-sessiond** | Optional canonical configuration authority for the top bar and launcher | `$XDG_CONFIG_HOME/theos/config.yaml` |
 
 The repository is organized by domain: `osd/` for the Rust crate,
 `shell/topbar/` for Quickshell, `niri/` for compositor configuration, and
@@ -34,7 +34,14 @@ Niri (Wayland compositor)
  │                 └─ configuration.source selector
  │                      ├─ manual: topbar config.yaml (yq only)
  │                      └─ sessiond: D-Bus GetSnapshot + ConfigChanged watch
- ├─ sessiond ──> org.theos.Session1 (canonical config.quickshell_topbar)
+ ├─ startup ──> qs -n -d -c launcher
+ │                 ├─ resident core + one persistent PanelWindow
+ │                 ├─ qs ipc target: launcher show|hide|toggle|visible
+ │                 └─ lazy content, catalog, icons, and optional views
+ ├─ Mod+Space ──> launcher toggle via `qs ipc -c launcher call launcher toggle`
+ ├─ sessiond ──> org.theos.Session1
+ │                 ├─ canonical config.quickshell_topbar
+ │                 └─ canonical config.launcher
  └─ owns windows, workspaces, outputs, input
 ```
 
@@ -44,14 +51,16 @@ The boundaries are intentional:
   state. It also hosts layer-shell surfaces.
 - **Quickshell is a client of Niri.** The top bar observes Niri's JSON event
   stream, sends actions back through `niri msg action`, and renders persistent
-  UI. It does not manage windows itself.
+  UI. The launcher is a second resident Quickshell configuration with one
+  persistent window; it is controlled by `qs ipc` and does not launch a daemon
+  or manage windows itself.
 - **`osd` is a transient overlay.** The first invocation becomes a short-lived
   layer-shell server; later invocations send content over
   `$XDG_RUNTIME_DIR/osd/osd.sock` and exit. It does not poll Niri and leaves no
   idle daemon behind.
 - **sessiond is an optional canonical authority, not a mandatory daemon.** The
-  top bar can use it for one canonical configuration source, or stay fully
-  local. Niri and `osd` continue to own their own configuration.
+  top bar and launcher can use it for canonical configuration sources, or stay
+  fully local. Niri and `osd` continue to own their own configuration.
 - **There is no shared icon store.** Top-bar modules do receive a shared style
   object from their parent (`foreground`, `accent`, font size, tooltip colors and
   spacing, and hover delay), but each module keeps its own defaults and its own
@@ -61,6 +70,129 @@ See [`docs/architecture.md`](docs/architecture.md) for data flow, install
 layout, testing boundaries, and design constraints. OSD internals (IPC
 security, renderer, animation, performance) are documented in
 [`osd/README.md`](osd/README.md).
+
+## Application launcher
+
+The resident application launcher is a first-class theOS feature. It is a single
+Quickshell configuration with one persistent window: starting it once keeps the
+core, IPC target, and window alive, while hiding only unmaps the window. The
+application catalog, visible icons, and secondary views are loaded lazily, so
+repeated activations do not rescan applications or decode icon bursts.
+
+### Use it with `qs`
+
+The launcher is started by `niri/startup.kdl`:
+
+```sh
+qs -n -d -c launcher
+```
+
+Its IPC target is `launcher`. Control the same persistent window from the CLI:
+
+```sh
+qs ipc -c launcher call -- launcher show       # activate
+qs ipc -c launcher call -- launcher hide       # dismiss
+qs ipc -c launcher call -- launcher toggle     # show/hide
+qs ipc -c launcher call -- launcher visible    # true or false
+```
+
+Useful diagnostics:
+
+```sh
+qs ipc -c launcher call -- launcher status     # view, query, selection, config
+qs ipc -c launcher call -- launcher stats      # instance/counter report
+qs ipc -c launcher call -- launcher config     # resolved configuration
+qs ipc -c launcher call -- launcher catalog    # lazy catalog state
+```
+
+For foreground logs while developing, run `qs -c launcher` and check
+`qs log -c launcher`. From a checkout you can run
+`LAUNCHER_CONFIG=/path/to/config.yaml qs -p shell/launcher`.
+
+Once visible, type to filter applications. `Up`/`Down` move the selection,
+`Left`/`Right` and `Home`/`End` navigate, `Tab` cycles views, `Enter` launches,
+and `Escape` dismisses. The same handler is available through
+`qs ipc -c launcher call -- launcher key <key>` and
+`qs ipc -c launcher call -- launcher query <text>`.
+
+### Default Niri binding
+
+`niri/binds.kdl` ships this default binding:
+
+```kdl
+Mod+Space { spawn-sh "qs ipc -c launcher call -- launcher toggle"; }
+```
+
+`make install` links the Niri module into `~/.config/niri/`. If you maintain a
+custom Niri configuration, merge that line into your `binds` block. Validate
+the result with `niri validate -c ~/.config/niri/config.kdl`.
+
+### Configure the launcher
+
+The shipped selector is `~/.config/quickshell/launcher/config.yaml`. Set
+`configuration.source` to `sessiond` (the default) or `manual`, or point
+`LAUNCHER_CONFIG` at another file before starting Quickshell. In `manual` mode
+only this file is read with `yq`; no sessiond transport is started:
+
+```yaml
+configuration:
+  source: manual
+appearance:
+  accent-color: "#7fc8ff"
+  foreground-color: "#cccccc"
+  background-color: "#16181c"
+  corner-radius: 14
+  icon-size: 44
+  font-size: 13
+background:
+  blur: false
+  opacity: 0.94
+content:
+  columns: 5
+  max-results: 60
+  views: [all, favorites, recent, power]
+  bottom-actions: [all, favorites, recent, power]
+features:
+  power: true
+  power-actions: [lock, logout, suspend, reboot, shutdown]
+```
+
+Blur is intentionally off by default: enabling `background.blur: true` loads an
+optional GPU effect, but it is not on the activation fast path.
+
+### Tune it with `theosctl`
+
+With `configuration.source: sessiond` and `theos-sessiond` available on the
+session bus, the canonical namespace is `config.launcher`. Changes are
+validated by the shipped schema and hot-reload into the running launcher:
+
+```sh
+# Inspect the canonical values
+theosctl get config.launcher.accent_color --json
+theosctl schema show config.launcher
+theosctl watch config.launcher --json
+
+# Make it match your theme
+theosctl set config.launcher.accent_color string:#a6e3a1 --wait-durable
+theosctl set config.launcher.foreground_color string:#cdd6f4 --wait-durable
+theosctl set config.launcher.background_color string:#181825 --wait-durable
+theosctl set config.launcher.corner_radius int:20 --wait-durable
+
+# Tune density and features
+theosctl set config.launcher.columns int:4 --wait-durable
+theosctl set config.launcher.max_results int:80 --wait-durable
+theosctl set config.launcher.blur_enabled bool:true --wait-durable
+theosctl set config.launcher.power_actions 'json:["lock","logout","suspend"]' --wait-durable
+
+# Restore a key or persist immediately
+theosctl reset config.launcher.columns --wait-durable
+theosctl config flush
+```
+
+Check the result with
+`qs ipc -c launcher call -- launcher config`; `status=sessiond-connected` means
+the canonical values are active. The full key list is in the Customize section
+and in `sessiond/schemas/config.launcher.json`.
 
 ## Prerequisites
 
@@ -125,6 +257,7 @@ make install
 | `osd/config.example.yaml` | `~/.config/osd/config.yaml` | copy, only if absent |
 | `niri/**` | `~/.config/niri/**` | symlink |
 | `shell/topbar/**` | `~/.config/quickshell/topbar/**` | symlink |
+| `shell/launcher/**` | `~/.config/quickshell/launcher/**` | symlink |
 
 Paths use the default `~/.config`; `make install` honors `$XDG_CONFIG_HOME`.
 `PREFIX`, `BINDIR`, and `CONFIG_HOME` override the destinations (`make help`
@@ -156,24 +289,27 @@ make install-sessiond
 ```
 
 This installs `theos-sessiond`, `theosctl`, the D-Bus activation file, the
-systemd user unit, and the topbar schema at
-`$XDG_DATA_HOME/theos/schemas.d/config.quickshell_topbar.json`. Reload the
-session bus and run `systemctl --user daemon-reload` afterward.
+systemd user unit, and both configuration schemas under
+`$XDG_DATA_HOME/theos/schemas.d/`:
+`config.quickshell_topbar.json` and `config.launcher.json`. Reload the session
+bus and run `systemctl --user daemon-reload` afterward.
 
 ### Start and verify
 
-Niri reads `~/.config/niri/config.kdl`; the included `startup.kdl` starts the
-top bar with:
+Niri reads `~/.config/niri/config.kdl`; the included `startup.kdl` starts both
+persistent Quickshell configurations:
 
 ```sh
 qs -n -d -c topbar
+qs -n -d -c launcher
 ```
 
 If Niri is already running and you just installed, restart the session or run
-that command manually. For foreground logs while debugging:
+those commands manually. For foreground logs while debugging:
 
 ```sh
 qs -c topbar
+qs -c launcher
 ```
 
 Verify the pieces:
@@ -181,14 +317,19 @@ Verify the pieces:
 ```sh
 osd --version
 qs ipc -c topbar call topbar status
+qs ipc -c launcher call launcher visible
 osd keyboard-layout US "English (US)"
 niri msg keyboard-layouts
 ```
 
 `osd keyboard-layout ...` should draw a transient panel. `qs ipc -c topbar call
-topbar status` should print the bar's force/fullscreen/hidden state. The Niri
-keybind `Alt+Space` runs `~/.config/niri/scripts/layout-switch-osd`, which
-switches the layout and shows the OSD.
+topbar status` should print the bar's force/fullscreen/hidden state. The launcher
+IPC target is `launcher`; `show`, `hide`, `toggle`, and `visible` control the
+same persistent window. `Mod+Space` toggles it. Search, arrow keys, `Tab`,
+`Return`, and `Escape` drive the same keyboard handler as the IPC `key`
+function. The Niri keybind `Alt+Space` runs
+`~/.config/niri/scripts/layout-switch-osd`, which switches the layout and shows
+the OSD.
 
 ### Customize
 
@@ -221,6 +362,28 @@ switches the layout and shows the OSD.
      module's existing option keys (for example `font-size` or `tooltip-bg`)
      still take precedence over the shared value. Inspect the effective values
      with `qs ipc -c topbar call topbar moduleStyle <module-name>`.
+- **Launcher configuration source** — set `configuration.source` in
+  `~/.config/quickshell/launcher/config.yaml` to `sessiond` (the default) or
+  `manual`. `LAUNCHER_CONFIG=/path/to/config.yaml` overrides the selector path.
+  - **sessiond** — the canonical namespace is `config.launcher`. Writable keys
+    include `accent_color`, `foreground_color`, `background_color`,
+    `corner_radius`, `icon_size`, `font_size`, `blur_enabled`,
+    `background_opacity`, `columns`, `max_results`, `views`, `bottom_actions`,
+    `power_enabled`, and `power_actions`. Valid changes hot-reload without a
+    Quickshell restart.
+  - **manual** — only the local `config.yaml` is parsed with `yq`; no sessiond
+    transport starts. Appearance, background, content, and feature keys use the
+    kebab-case names shown in the shipped file.
+- **Launcher lazy stages** — Stage 0 creates the core, IPC target, and one
+  persistent window at startup. Stage 1 only changes visibility. Stage 2 creates
+  content, discovers metadata, and decodes icons for the bounded visible
+  viewport on first activation. Stage 3 instantiates favorites, recents, and
+  power views only when opened. Stage 4 is explicit `cleanup`/idle state
+  release; it never destroys the resident core. Blur is optional and off the
+  default activation path. The performance check measures five persistent-socket
+  show round-trips and requires a median under 100 ms. Each run's measured
+  samples and median are recorded under
+  `docs/evidence/task-20261129-launcher/criteria/crit-activation-latency/`.
 - **OSD appearance** — edit `~/.config/osd/config.yaml`. Every field is
   optional; see [`osd/config.example.yaml`](osd/config.example.yaml) and
   [`osd/README.md`](osd/README.md). Use `osd --config PATH ...` for an alternate
@@ -264,6 +427,14 @@ entry into your own configuration, or back up and replace your files with
   revision gaps, config update failure, and retry exhaustion. In sessiond mode
   the bar uses built-in defaults plus bounded retries; it never falls back to
   the local config values.
+- **The launcher does not appear** — confirm `qs list -c launcher` contains the
+  target `launcher`, check `qs log -c launcher`, and call
+  `qs ipc -c launcher call launcher show`. `Mod+Space` should toggle the same
+  window.
+- **`qs ipc -c launcher call launcher config` reports an error** — `config-parse-failed`
+  means the selector file is malformed; `invalid-source` means
+  `configuration.source` is unsupported. Both keep the safe sessiond source and
+  built-in defaults instead of applying local values.
 - **A module has no data** — install the corresponding service: `nmcli` for
   Wi-Fi, UPower for battery, PipeWire for volume. Modules fail independently.
 - **`make install` prints `skip:` or `keep:`** — an existing file was
@@ -281,7 +452,7 @@ entry into your own configuration, or back up and replace your files with
 | `make test` | Validate YAML, scripts, and Niri config, then run the Rust tests |
 | `make check-config` | Run only the configuration and script validation |
 | `make install` | Install the binary and link the desktop configuration |
-| `make install-sessiond` | Install sessiond, its activation files, and the topbar schema |
+| `make install-sessiond` | Install sessiond, its activation files, and both config schemas |
 | `make clean` | Remove Rust build artifacts |
 | `make help` | Show targets and variables |
 | `make verify-task TASK_ID=...` | Run criterion-level verification with evidence |
@@ -301,7 +472,10 @@ The release profile is defined in [`osd/Cargo.toml`](osd/Cargo.toml)
 ```sh
 yq -e '.' osd/config.example.yaml
 yq -e '.' shell/topbar/config.yaml
+yq -e '.' shell/launcher/config.yaml
+python3 -c 'import json; json.load(open("sessiond/schemas/config.launcher.json"))'
 sh -n scripts/install-file.sh
+sh -n scripts/agent/check-launcher.sh
 bash -n niri/scripts/layout-switch-osd   # when bash is installed
 niri validate -c niri/config.kdl         # when niri is installed
 cargo test --locked --manifest-path osd/Cargo.toml
@@ -315,8 +489,11 @@ OSD_LIVE_TESTS=1 cargo test --locked --manifest-path osd/Cargo.toml --test live 
 OSD_LIVE_TESTS=1 cargo test --locked --manifest-path osd/Cargo.toml --test live stress_200 -- --ignored --test-threads=1
 ```
 
-Quickshell has no automated test target in this repository. Validate QML changes
-by running `qs -c topbar` in a Wayland session and checking `qs log -c topbar`.
+Quickshell has no legacy automated test target in this repository. Validate QML
+changes by running `qs -c topbar` and `qs -c launcher` in a Wayland session and
+checking `qs log -c <config>`. The launcher's criterion-level gate is
+`make verify-task TASK_ID=task-20261129-launcher`; it starts private D-Bus
+sessions and exercises the IPC, lazy-loading, config, and latency contracts.
 
 `make clean` runs `cargo clean` for the `osd` crate. It never removes installed
 binaries, user configuration, or source files.
@@ -326,6 +503,7 @@ binaries, user configuration, or source files.
 ```text
 osd/                          Native Rust OSD crate
 shell/topbar/                 Quickshell top bar (shell, modules, services)
+shell/launcher/               Resident Quickshell launcher (shell, views, services)
 niri/                         Niri configuration and the layout OSD helper
 core/                         Shared schemas/session scripts (currently reserved)
 scripts/install-file.sh       Conflict-safe symlink helper used by make install
@@ -336,10 +514,11 @@ Makefile                      Root build, test, install, and clean targets
 ### Conventions
 
 - Top-level directories follow domain boundaries: `osd/` (Rust),
-  `shell/topbar/` (Quickshell), `niri/` (compositor), and `core/` (shared).
-  `osd/`, `shell/topbar/`, and `niri/` are installed to XDG paths; `core/` is
-  repository-only.
-- The repository is the source of truth for the top bar and Niri modules.
+  `shell/topbar/` and `shell/launcher/` (Quickshell), `niri/` (compositor), and
+  `core/` (shared). `osd/`, both shell configs, and `niri/` are installed to XDG
+  paths; `core/` is repository-only.
+- The repository is the source of truth for both Quickshell configurations and
+  the Niri modules.
   Installed configuration files are symlinks; edits flow back to the checkout.
 - User-owned files are never replaced without an explicit `FORCE=1`.
 - Keep [`osd/config.example.yaml`](osd/config.example.yaml) in sync with the
