@@ -348,25 +348,31 @@ EOF
 
 write_visual_config() {
     target=$1
-    width=${2:-760}
-    height=${3:-540}
+    width=${2:-1028}
+    height=${3:-562}
     top=${4:-96}
-    opacity=${5:-0.92}
+    opacity=${5:-0.90}
     border=${6:-1}
-    padding=${7:-20}
+    padding=${7:-22}
+    radius=${8:-28}
+    bg=${9:-"#0f171a"}
+    accent=${10:-"#4ade80"}
+    cols=${11:-6}
+    rows=${12:-2}
+    auto=${13:-true}
     mkdir -p "$(dirname "$target")"
     cat > "$target" <<EOF
 configuration:
   source: manual
 appearance:
-  accent-color: "#7fc8ff"
+  accent-color: "$accent"
   foreground-color: "#cccccc"
-  background-color: "#181b22"
-  corner-radius: 20
+  background-color: "$bg"
+  corner-radius: $radius
   border-color: "#2f3642"
   border-width: $border
   panel-padding: $padding
-  icon-size: 44
+  icon-size: 60
   font-size: 13
 background:
   blur: false
@@ -375,8 +381,11 @@ window:
   width: $width
   height: $height
   top-margin: $top
+  panel-vertical-offset: -17
+  auto-height: $auto
 content:
-  columns: 5
+  columns: $cols
+  rows: $rows
   max-results: 60
   views: [all, favorites, recent, power]
   bottom-actions: [all, favorites, recent, power]
@@ -1046,7 +1055,7 @@ write_visual_sessiond_fixture() {
 schema_version: 1
 config:
   launcher:
-    accent_color: "#7fc8ff"
+    accent_color: "#4ade80"
     foreground_color: "#cccccc"
     background_color: "#181b22"
     corner_radius: 20
@@ -1616,7 +1625,7 @@ assert_layout_health() {
 }
 
 inner_layout() {
-    write_visual_config "$stage/config.yaml"
+    write_visual_config "$stage/config.yaml" 1028 562 96 0.90 1 22 28 "#0f171a" "#4ade80" 6 2 false
     generate_apps "$stage/data/applications" 12
     launch_qs "$stage/config.yaml"
     expect "$(call show)" shown "layout show"
@@ -1625,22 +1634,28 @@ inner_layout() {
     layout=$(call layout)
     window=$(field "$layout" window)
     card=$(field "$layout" card)
-    expect "$card" "760x540" "configured card size"
-    expect "$(field "$layout" y)" 96 "configured top margin"
-    expect "$(field "$layout" radius)" 20 "configured radius"
+    expect "$card" "1028x562" "configured card size"
+    expect "$(field "$layout" radius)" 28 "configured radius"
     expect "$(field "$layout" border)" "1:#2f3642" "configured border"
-    expect "$(field "$layout" bg)" "#181b22" "configured background"
-    expect "$(field "$layout" opacity)" "0.92" "configured opacity"
+    expect "$(field "$layout" bg)" "#0f171a" "configured background"
+    expect "$(field "$layout" opacity)" "0.9" "configured opacity"
     expect "$(field "$layout" blur)" false "blur off by default"
-    expect "$(field "$layout" padding)" 20 "configured padding"
+    expect "$(field "$layout" padding)" 22 "configured padding"
     expect "$(field "$layout" separators)" true "section dividers"
 
     window_w=${window%%x*}
+    window_h=${window#*x}
     card_w=${card%%x*}
+    card_h=${card#*x}
     expected_x=$(( (window_w - card_w) / 2 ))
+    expected_y=$(( (window_h - card_h) / 2 ))
     actual_x=$(field "$layout" x)
+    actual_y=$(field "$layout" y)
     if [ "$actual_x" -ne "$expected_x" ] && [ "$actual_x" -ne "$((expected_x + 1))" ]; then
         fail "card not horizontally centered: x=$actual_x expected=$expected_x"
+    fi
+    if [ "$actual_y" -ne "$expected_y" ] && [ "$actual_y" -ne "$((expected_y + 1))" ] && [ "$actual_y" -ne "$((expected_y - 1))" ]; then
+        fail "card not vertically centered: y=$actual_y expected=$expected_y"
     fi
     search_bottom=$(field "$layout" searchBottom)
     content_top=$(field "$layout" contentTop)
@@ -1781,7 +1796,7 @@ inner_search() {
         "missing search placeholder"
     must_contain "$search" 'font=FiraCode Nerd Font' \
         "search font does not match the topbar convention"
-    must_contain "$search" 'border=#7fc8ff' \
+    must_contain "$search" 'border=#4ade80' \
         "focused search border does not use the accent colour"
     must_contain "$search" 'surface=#' "search surface has no explicit contrast colour"
 
@@ -2062,8 +2077,8 @@ inner_grid() {
     do
         must_contain "$grid" "$token" "missing tile diagnostic '$token'"
     done
-    for token in 'baseSurface=#' 'hoverSurface=#' 'accentSurface=#7fc8ff' \
-        'borderColor=#7fc8ff'; do
+    for token in 'baseSurface=#' 'hoverSurface=#' 'accentSurface=#4ade80' \
+        'borderColor=#4ade80'; do
         must_contain "$grid" "$token" "missing tile colour '$token'"
     done
     [ "$(field "$stats" icons)" -lt 30 ] \
@@ -2668,7 +2683,7 @@ PY
 }
 
 inner_bottom_nav() {
-    write_visual_config "$stage/config.yaml"
+    write_visual_config "$stage/config.yaml" 760 540 96 0.92 1 20 20 "#181b22" "#4ade80" 5 3
     yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
     generate_apps "$stage/data/applications" 30
     launch_qs "$stage/config.yaml"
@@ -2681,7 +2696,7 @@ inner_bottom_nav() {
     config=$(call config)
     expect_field "$bottom" entries all,favorites,recent,power "bottom navigation entries"
     expect_field "$bottom" count 4 "bottom navigation button count"
-    expect_field "$bottom" accent "#7fc8ff" "bottom navigation accent"
+    expect_field "$bottom" accent "#4ade80" "bottom navigation accent"
     expect_field "$bottom" active all "bottom navigation active view"
     expect_field "$bottom" spacing 7 "bottom navigation shared spacing"
     expect_field "$bottom" buttonWidth 144 "bottom navigation uniform width"
@@ -2695,7 +2710,7 @@ inner_bottom_nav() {
     expect_field "$bottom" glyphFont FiraCode-Nerd-Font "bottom navigation glyph font"
 
     for spec in \
-        'all|All Applications|view-grid|U+F0570|#7fc8ff|true' \
+        'all|All Applications|view-grid|U+F0570|#4ade80|true' \
         'favorites|Favorites|star|U+F04CE|#cccccc|false' \
         'recent|Recent|view-history|U+F02DA|#cccccc|false' \
         'power|Power|system-shutdown|U+F0425|#cccccc|false'
@@ -3192,7 +3207,7 @@ inner_visual_language() {
     must_contain "$grid" "focusBar=0.7" "grid focus bar does not match the token"
     must_contain "$bottom" ",radius=10," "navigation radius does not match the token"
     must_contain "$bottom" ",iconSize=16," "navigation icon size does not match the token"
-    must_contain "$bottom" "surface=#7fc8ff" "active navigation surface does not use the accent token"
+    must_contain "$bottom" "surface=#4ade80" "active navigation surface does not use the accent token"
     must_contain "$bottom" ",surfaceOpacity=0.18," "navigation selection opacity does not match the token"
     expect_field "$layout" navSpacing 7 "layout navigation spacing does not match the token"
     expect_field "$layout" navHeight 31 "layout navigation height does not match the token"

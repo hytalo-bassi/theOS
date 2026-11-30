@@ -164,9 +164,8 @@ ShellRoot {
             height: Math.min(Config.panelHeight,
                 parent.height - Config.panelTopMargin - Config.panelPadding)
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: Math.min(Config.panelTopMargin,
-                Math.max(0, parent.height - height - Config.panelPadding))
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: Config.panelVerticalOffset
             color: "transparent"
             opacity: Controller.cardOpacity
             radius: Config.cornerRadius

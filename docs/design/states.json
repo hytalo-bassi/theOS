@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "title": "theOS visual and interaction state vocabulary",
+  "status": "phase-0-specification-only",
+  "purpose": "Define what each state means across renderers. A mapped state may be implemented, reserved, or not applicable for a component. This file documents current behavior; it does not require new states to be implemented in Phase 0.",
+  "status_values": {
+    "implemented": "The component can render or report this state today.",
+    "reserved": "The vocabulary name is defined for future work but is not currently rendered or reported.",
+    "not-applicable": "The state has no meaning for this component's interaction model.",
+    "status-only": "The component reports the condition through IPC/status rather than visual treatment."
+  },
+  "states": {
+    "normal": {
+      "semantics": "Default resting presentation when no interaction, fault, or special condition applies.",
+      "components": {
+        "launcher": { "status": "implemented", "representation": "Idle tile surface, normal text and glyph opacity." },
+        "topbar": { "status": "implemented", "representation": "Normal module glyph and text color." },
+        "osd": { "status": "implemented", "representation": "Visible panel content during the active timer." }
+      }
+    },
+    "hovered": {
+      "semantics": "Pointer is over the target but no selection or activation has occurred.",
+      "components": {
+        "launcher": { "status": "implemented", "representation": "Hover surface opacity on tiles and nav buttons." },
+        "topbar": { "status": "implemented", "representation": "HoverHandler starts the tooltip delay timer." },
+        "osd": { "status": "not-applicable", "representation": "Empty input region; no pointer interaction." }
+      }
+    },
+    "focused": {
+      "semantics": "The target owns keyboard focus and is the destination for key events.",
+      "components": {
+        "launcher": { "status": "implemented", "representation": "Search input activeFocus drives the focus ring and glyph emphasis." },
+        "topbar": { "status": "not-applicable", "representation": "Pointer and IPC only; no TextInput or key focus surface." },
+        "osd": { "status": "not-applicable", "representation": "Empty input region; no keyboard focus." }
+      }
+    },
+    "active": {
+      "semantics": "The item corresponds to the current view, workspace, or enabled mode.",
+      "components": {
+        "launcher": { "status": "implemented", "representation": "Active bottom navigation action uses the selected wash and accent text." },
+        "topbar": { "status": "implemented", "representation": "Focused workspace fill and active Niri workspace data." },
+        "osd": { "status": "not-applicable", "representation": "No persistent view or mode." }
+      }
+    },
+    "pressed": {
+      "semantics": "Pointer or keyboard activation is in progress.",
+      "components": {
+        "launcher": { "status": "reserved", "representation": "Click handlers act immediately; no distinct pressed visual exists." },
+        "topbar": { "status": "reserved", "representation": "MouseArea handlers act immediately; no pressed visual exists." },
+        "osd": { "status": "not-applicable", "representation": "No interactive controls." }
+      }
+    },
+    "selected": {
+      "semantics": "The item is the single current choice among peers.",
+      "components": {
+        "launcher": { "status": "implemented", "representation": "Controller.selected drives tile wash, border, focus bar, and diagnostics." },
+        "topbar": { "status": "not-applicable", "representation": "Workspace focus is modeled as active, not as list selection." },
+        "osd": { "status": "not-applicable", "representation": "No selectable list." }
+      }
+    },
+    "disabled": {
+      "semantics": "The control exists but is not currently available for interaction.",
+      "components": {
+        "launcher": { "status": "status-only", "representation": "power_enabled is enforced in view gating (Config.qml filters disabled power views/actions); no dedicated disabled visual token is rendered, so the condition is observable through IPC/status." },
+        "topbar": { "status": "not-applicable", "representation": "Topbar has no page buttons; disabled gating of launcher page buttons lives in the launcher component." },
+        "osd": { "status": "not-applicable", "representation": "No interactive controls." }
+      }
+    },
+    "loading": {
+      "semantics": "Content is being discovered, parsed, or prepared and may be incomplete.",
+      "components": {
+        "launcher": { "status": "reserved", "representation": "Catalog scanning starts after first activation; no loading visual is rendered." },
+        "topbar": { "status": "reserved", "representation": "Module data initializes reactively; no loading visual is rendered." },
+        "osd": { "status": "not-applicable", "representation": "Content is supplied synchronously by the caller." }
+      }
+    },
+    "error": {
+      "semantics": "A fault or invalid condition that prevents normal operation or marks a critical value.",
+      "components": {
+        "launcher": { "status": "status-only", "representation": "config-parse-failed, invalid-source, sessiond-invalid-config, and related statuses are exposed through IPC." },
+        "topbar": { "status": "implemented", "representation": "Low battery uses color.state.error; configuration failures use status strings." },
+        "osd": { "status": "status-only", "representation": "Invalid fields warn on stderr and fall back to field defaults." }
+      }
+    },
+    "warning": {
+      "semantics": "A condition that needs attention but does not yet prevent operation.",
+      "components": {
+        "launcher": { "status": "reserved", "representation": "No distinct warning visual." },
+        "topbar": { "status": "reserved", "representation": "Low battery currently uses error color rather than a separate warning token." },
+        "osd": { "status": "reserved", "representation": "No warning presentation in the two-line content model." }
+      }
+    },
+    "success": {
+      "semantics": "An operation completed as expected.",
+      "components": {
+        "launcher": { "status": "reserved", "representation": "No success visual." },
+        "topbar": { "status": "reserved", "representation": "No success visual." },
+        "osd": { "status": "reserved", "representation": "No success visual." }
+      }
+    },
+    "muted": {
+      "semantics": "Audio or content is intentionally suppressed but still present.",
+      "components": {
+        "launcher": { "status": "implemented", "representation": "muted-opacity reduces emphasis for muted content." },
+        "topbar": { "status": "implemented", "representation": "Muted volume glyph uses color.fg.muted." },
+        "osd": { "status": "not-applicable", "representation": "No audio or suppressible content." }
+      }
+    },
+    "unavailable": {
+      "semantics": "A service, device, module, or result set is absent or cannot be reached.",
+      "components": {
+        "launcher": { "status": "implemented", "representation": "Empty catalog yields zero results; missing icons use text fallback; sessiond failures expose status." },
+        "topbar": { "status": "implemented", "representation": "Wi-Fi uses the disconnected glyph, missing modules warn, and sessiond failures expose status." },
+        "osd": { "status": "implemented", "representation": "Unsupported layer-shell protocol or unreachable socket produces an error." }
+      }
+    },
+    "stale": {
+      "semantics": "Data is retained but may no longer reflect current system state.",
+      "components": {
+        "launcher": { "status": "reserved", "representation": "No current stale-data presentation; Phase 1 will evaluate status reporting." },
+        "topbar": { "status": "reserved", "representation": "Niri mirror and Wi-Fi data currently have no explicit stale label." },
+        "osd": { "status": "not-applicable", "representation": "Transient content is replaced or expires; no retained mirror exists." }
+      }
+    }
+  },
+  "component_summary": {
+    "launcher": {
+      "implemented": ["normal", "hovered", "focused", "active", "selected", "muted", "unavailable"],
+      "status-only": ["error"],
+      "reserved": ["pressed", "disabled", "loading", "warning", "success", "stale"],
+      "not-applicable": []
+    },
+    "topbar": {
+      "implemented": ["normal", "hovered", "active", "error", "muted", "unavailable"],
+      "status-only": ["error"],
+      "reserved": ["pressed", "disabled", "loading", "warning", "success", "stale"],
+      "not-applicable": ["focused", "selected"]
+    },
+    "osd": {
+      "implemented": ["normal", "unavailable"],
+      "status-only": ["error"],
+      "reserved": ["warning", "success"],
+      "not-applicable": ["hovered", "focused", "active", "pressed", "selected", "disabled", "loading", "muted", "stale"]
+    }
+  },
+  "rules": [
+    "A reserved state is vocabulary only; implementing it requires a separate approved phase.",
+    "An active workspace is not the same as a selected launcher item, even when both use accent color.",
+    "Stale must never be presented as equivalent to valid current data once it is implemented.",
+    "Status-only states must remain observable through IPC or logs even when no visual treatment exists."
+  ]
+}
