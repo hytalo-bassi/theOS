@@ -10,6 +10,7 @@ task:
     - shell/launcher/components/LauncherView.qml
     - shell/launcher/services/Catalog.qml
     - shell/launcher/services/Controller.qml
+    - shell/launcher/services/Stats.qml
     - shell/launcher/shell.qml
     - scripts/agent/check-launcher.sh
     - scripts/agent/check-launcher-ux.sh

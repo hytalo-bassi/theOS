@@ -119,9 +119,9 @@ Item {
 
             onStatusChanged: {
                 if (status === Image.Ready)
-                    Stats.iconLoads += 1;
+                    Stats.noteIcon(icon.source, false);
                 else if (status === Image.Error)
-                    Stats.iconFailures += 1;
+                    Stats.noteIcon(icon.source, true);
             }
         }
 

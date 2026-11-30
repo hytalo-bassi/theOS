@@ -16,12 +16,30 @@ Singleton {
     property int delegateCreations: 0
     property int iconLoads: 0
     property int iconFailures: 0
+    // `resetStats()` clears counters but not this cache of decoded sources.
+    // An asynchronous Image can report Ready again after a reset without a new
+    // decode, so counting only first-seen sources keeps the icon counters a
+    // truthful measure of cache growth rather than of status-change timing.
+    property var decodedIcons: ({})
     property int activations: 0
     property int launches: 0
     property var secondaryViews: ({ all: 0, favorites: 0, recent: 0, power: 0 })
 
     property real lastActivationMs: 0
     property string lastLaunch: ""
+
+    function noteIcon(source, failed) {
+        const key = String(source || "");
+        if (root.decodedIcons[key])
+            return;
+        const seen = Object.assign({}, root.decodedIcons);
+        seen[key] = true;
+        root.decodedIcons = seen;
+        if (failed)
+            root.iconFailures += 1;
+        else
+            root.iconLoads += 1;
+    }
 
     function noteView(name) {
         const next = Object.assign({}, root.secondaryViews);

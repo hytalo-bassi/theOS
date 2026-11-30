@@ -165,7 +165,9 @@ a bounded viewport of delegates exists: `LauncherGrid.qml` reuses fixed
 `AppDelegate` items and advances a window offset for keyboard navigation, so
 sixty catalog entries do not create sixty icons. `Quickshell.iconPath()` resolves
 a name and `Image.asynchronous` decodes it only in the visible delegate; missing
-names use the theme fallback or the delegate's initial text badge.
+names use the theme fallback or the delegate's initial text badge. `Stats.noteIcon()`
+counts each distinct decoded source once, so a later Ready notification from the
+already-cached icon cannot be mistaken for a new decode after `resetStats()`.
 
 `AppDelegate.qml` is the single tile used by the primary, favorites, and recent
 grids. It places a large icon above a centered, single-line elided name with a
