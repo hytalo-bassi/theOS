@@ -12,6 +12,9 @@ Singleton {
 
     signal focusRequested()
     signal searchBlurRequested()
+    // Page feedback is horizontal-only. Vertical selection changes never emit
+    // it, and the grid ignores it while hidden.
+    signal pageNavigated(int direction)
 
     property bool visible: false
     // `rendered` keeps the single window mapped for one bounded exit fade while
@@ -25,13 +28,36 @@ Singleton {
     // comparison is not disturbed by unrelated filesystem scan bursts. It never
     // changes catalog contents or launcher state and is restored after the check.
     property bool catalogWatchFrozen: false
+    // Set only around a results replacement/clamp so a derived page move does
+    // not trigger the visual slide; normal navigation always animates.
+    property bool catalogChangeActive: false
     property string view: "all"
     property string query: ""
     property bool searchFocused: false
+    // The single authoritative selection: a global index into Catalog.results.
+    // Pointer and keyboard paths both write this property; there is no second
+    // selected index.
     property int selected: 0
     // Selection source keeps the pointer and keyboard states visually distinct
     // without adding another path into the shared selection state.
     property string selectionSource: "keyboard"
+    // The anchor id is retained across filtering and catalog changes. A result
+    // that disappears is clamped to a valid neighbour, and the anchor lets the
+    // original selection return when the result is present again.
+    property string selectionAnchorId: ""
+    property string selectedId: ""
+    // The grid reports its measured bounded capacity. Page state is derived
+    // from this and the authoritative index; it is never a second cursor.
+    property int gridCapacity: 0
+    readonly property int pageCapacity: gridCapacity > 0
+        ? Math.max(1, gridCapacity)
+        : Math.max(1, Config.configuredRows * Config.effectiveColumns)
+    readonly property int pageCount: selectionCount > 0
+        ? Math.max(1, Math.ceil(selectionCount / pageCapacity)) : 1
+    readonly property int pageIndex: selectionCount === 0 ? 0
+        : Math.min(pageCount - 1, Math.floor(selected / pageCapacity))
+    readonly property int pageStart: pageIndex * pageCapacity
+    property int lastPageIndex: 0
     // Views are sticky once opened: each secondary component is instantiated
     // once and then kept resident, so later switches only change visibility.
     property var accessedViews: ({ all: true, favorites: false, recent: false, power: false })
@@ -39,6 +65,48 @@ Singleton {
     readonly property int selectionCount: Catalog.results.length
     readonly property bool timersActive: searchTimer.running || focusTimer.running
         || exitAnimation.running
+
+    function resultIdAt(index: int): string {
+        const entry = Catalog.results[index];
+        return entry ? String(entry.id || "") : "";
+    }
+
+    // Central selection writer. `updateAnchor` is false for automatic clamping
+    // so a temporary filtered-out result does not replace the user's anchor.
+    function assignSelection(index: int, source, updateAnchor: bool): int {
+        const count = root.selectionCount;
+        root.selectionSource = source === "pointer" ? "pointer"
+            : (source === undefined || source === null ? root.selectionSource : "keyboard");
+        if (count === 0) {
+            root.selected = 0;
+            root.selectedId = "";
+            if (updateAnchor || root.selectionAnchorId === "")
+                root.selectionAnchorId = "";
+            return 0;
+        }
+        root.selected = Math.max(0, Math.min(count - 1, index));
+        root.selectedId = root.resultIdAt(root.selected);
+        if (updateAnchor || root.selectionAnchorId === "")
+            root.selectionAnchorId = root.selectedId;
+        return root.selected;
+    }
+
+    function select(index, source) {
+        return root.assignSelection(Number(index) || 0, source, true);
+    }
+
+    function clampSelection(): int {
+        const count = root.selectionCount;
+        if (count === 0)
+            return root.assignSelection(0, root.selectionSource, false);
+        if (root.selectionAnchorId !== "") {
+            for (let i = 0; i < count; i++) {
+                if (root.resultIdAt(i) === root.selectionAnchorId)
+                    return root.assignSelection(i, root.selectionSource, false);
+            }
+        }
+        return root.assignSelection(root.selected, root.selectionSource, false);
+    }
 
     function resetStats() {
         // Resident instance counters are deliberately preserved; they must stay
@@ -54,6 +122,7 @@ Singleton {
         Stats.lastActivationMs = 0;
         Stats.lastLaunch = "";
         root.selectionSource = "keyboard";
+        root.selectionAnchorId = root.resultIdAt(root.selected);
         const views = {};
         for (const name of ["all", "favorites", "recent", "power"])
             views[name] = 0;
@@ -66,8 +135,8 @@ Singleton {
     function cleanup() {
         if (!root.visible) {
             root.query = "";
-            root.selected = 0;
             Catalog.setView("all", "");
+            root.assignSelection(0, "keyboard", true);
             const views = {};
             for (const name of Object.keys(root.accessedViews))
                 views[name] = name === "all";
@@ -103,7 +172,7 @@ Singleton {
             return "already-hidden";
         root.visible = false;
         searchTimer.stop();
-        root.selected = 0;
+        root.assignSelection(0, "keyboard", true);
         if (root.rendered && Config.animationDuration > 0) {
             root.cardOpacity = 1;
             root.transitionActive = true;
@@ -128,6 +197,11 @@ Singleton {
             + " query=" + (root.query || "-")
             + " searchFocused=" + root.searchFocused
             + " selected=" + root.selected
+            + " selectedId=" + (root.selectedId || "-")
+            + " page=" + root.pageIndex
+            + " pageCount=" + root.pageCount
+            + " pageStart=" + root.pageStart
+            + " capacity=" + root.pageCapacity
             + " results=" + root.selectionCount
             + " content=" + root.contentLoaded
             + " config=" + Config.source + "/" + Config.status;
@@ -146,15 +220,15 @@ Singleton {
         if (next === root.view)
             return next;
         root.view = next;
-        root.selected = 0;
         if (!root.accessedViews[next]) {
             const accessed = Object.assign({}, root.accessedViews);
             accessed[next] = true;
             root.accessedViews = accessed;
         }
         Catalog.setView(next, root.query);
-        // View instances count themselves in Component.onCompleted, so an
-        // opened view increments exactly once no matter how often it is shown.
+        // A view switch is an explicit selection reset, so it becomes the new
+        // anchor for the destination view.
+        root.assignSelection(0, "keyboard", true);
         return next;
     }
 
@@ -168,51 +242,70 @@ Singleton {
         if (!root.visible)
             return "ignored";
         root.query = String(value || "").slice(0, 128);
-        root.selected = 0;
+        // Do not overwrite the selection here: the filtered result callback
+        // clamps it, and clearing the query restores the anchored id.
         searchTimer.restart();
         return "accepted";
     }
 
-    function select(index, source) {
-        const count = root.selectionCount;
-        root.selectionSource = source === "pointer" ? "pointer" : "keyboard";
-        if (count === 0) {
-            root.selected = 0;
-            return 0;
-        }
-        root.selected = ((index % count) + count) % count;
-        return root.selected;
-    }
-
     function move(delta) { return root.select(root.selected + delta); }
 
-    // Horizontal arrows stay inside the current row. They clamp at the row
-    // edge instead of wrapping into an unrelated row.
+    // Left/Right follow row-major order. A row end continues on the next row;
+    // the final cell of a page continues on the first cell of the next page.
+    // Left on the first cell returns to the previous page's last real result.
     function moveHorizontal(delta: int): int {
         const count = root.selectionCount;
         if (count === 0)
             return 0;
-        const columns = Math.max(1, Config.effectiveColumns);
-        const row = Math.floor(root.selected / columns);
-        const column = root.selected % columns;
-        const nextColumn = column + delta;
-        if (nextColumn < 0 || nextColumn >= columns)
-            return root.selected;
-        const next = Math.min(count - 1, row * columns + nextColumn);
-        return root.select(next);
+        const step = delta > 0 ? 1 : -1;
+        const capacity = root.pageCapacity;
+        const start = root.pageStart;
+        const pageCells = Math.min(capacity, count - start);
+        const position = root.selected - start;
+        const nextPosition = position + step;
+        if (nextPosition >= 0 && nextPosition < pageCells)
+            return root.assignSelection(start + nextPosition, "keyboard", true);
+        if (step > 0 && start + capacity < count)
+            return root.assignSelection(start + capacity, "keyboard", true);
+        if (step < 0 && start > 0)
+            return root.assignSelection(start - 1, "keyboard", true);
+        return root.selected;
     }
 
-    // Vertical arrows move one full row. The bounded grid pages by full
-    // viewport, so crossing the boundary starts with the first unseen entry.
+    // Up/Down are page-local. They move one configured row only when that cell
+    // exists on the current page; no vertical input changes pages or wraps.
     function moveVertical(delta: int): int {
         const count = root.selectionCount;
         if (count === 0)
             return 0;
         const columns = Math.max(1, Config.effectiveColumns);
-        const next = root.selected + delta * columns;
-        if (next < 0 || next >= count)
+        const start = root.pageStart;
+        const pageCells = Math.min(root.pageCapacity, count - start);
+        const position = root.selected - start;
+        const nextPosition = position + (delta > 0 ? columns : -columns);
+        if (nextPosition >= 0 && nextPosition < pageCells)
+            return root.assignSelection(start + nextPosition, "keyboard", true);
+        return root.selected;
+    }
+
+    // Explicit page movement is horizontal-only and shares the same selection
+    // writer as arrows and pointer navigation.
+    function movePage(delta: int): int {
+        const count = root.selectionCount;
+        if (count === 0)
+            return 0;
+        const step = delta > 0 ? 1 : -1;
+        const nextPage = Math.max(0, Math.min(root.pageCount - 1,
+            root.pageIndex + step));
+        if (nextPage === root.pageIndex)
             return root.selected;
-        return root.select(next);
+        // Forward paging lands on the first real cell of the next page;
+        // backward paging lands on its last real cell, matching Right/Left
+        // wrapping at a page boundary.
+        const target = step > 0
+            ? Math.min(count - 1, nextPage * root.pageCapacity)
+            : Math.min(count - 1, (nextPage + 1) * root.pageCapacity - 1);
+        return root.assignSelection(target, "keyboard", true);
     }
 
     function escapeSearch(): string {
@@ -224,7 +317,8 @@ Singleton {
     }
 
     // Mouse and trackpad wheel events use the same selection state as keys.
-    // Vertical deltas move rows; Shift or a horizontal delta moves columns.
+    // Vertical deltas move rows inside the page; Shift or a horizontal delta
+    // moves in row-major order and may cross a page boundary.
     function wheel(deltaX: real, deltaY: real, horizontal: bool): string {
         if (!root.visible)
             return "not-visible";
@@ -300,9 +394,9 @@ Singleton {
         case "Left":
             return "selected=" + root.moveHorizontal(-1);
         case "PageDown":
-            return "selected=" + root.move(Config.columns * 2);
+            return "selected=" + root.movePage(1);
         case "PageUp":
-            return "selected=" + root.move(-Config.columns * 2);
+            return "selected=" + root.movePage(-1);
         case "Return":
             return root.launchSelected();
         case "Tab":
@@ -358,4 +452,15 @@ Singleton {
             root.activationStarted = 0;
         }
     }
+
+    onPageIndexChanged: {
+        const next = root.pageIndex;
+        if (next === root.lastPageIndex)
+            return;
+        const direction = next > root.lastPageIndex ? 1 : -1;
+        root.lastPageIndex = next;
+        root.pageNavigated(direction);
+    }
+
+    onGridCapacityChanged: root.clampSelection()
 }

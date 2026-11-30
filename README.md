@@ -109,15 +109,19 @@ For foreground logs while developing, run `qs -c launcher` and check
 `qs log -c launcher`. From a checkout you can run
 `LAUNCHER_CONFIG=/path/to/config.yaml qs -p shell/launcher`.
 
-Once visible, type to filter applications. `Left`/`Right` move one column and
-clamp at the row edge; `Up`/`Down` move one full row; `Home`/`End` jump to the
-first/last result; `Tab` cycles views; and `Enter` launches. `Escape` clears a
-non-empty focused search and leaves the popup open; a second `Escape` exits.
-The mouse wheel is consistent with the vertical axis (one row per step), while
-`Shift`+wheel or a horizontal wheel delta moves one column. Crossing a page
-boundary starts the next viewport with the first unseen application. These
-paths share `qs ipc -c launcher call -- launcher key <key>`,
-`launcher wheel <dx> <dy> <horizontal>`, and `launcher query <text>`.
+Once visible, type to filter applications. `Left`/`Right` follow row-major order
+across rows and page boundaries; `Up`/`Down` move one row inside the current
+page and clamp there; `Home`/`End` jump to the first/last result; `PageUp`/
+`PageDown` move one page horizontally; `Tab` cycles views; and `Enter` launches.
+`Escape` clears a non-empty focused search and leaves the popup open; a second
+`Escape` exits. The mouse wheel follows the same axes: vertical stays on the
+current page, while `Shift`+wheel or a horizontal delta moves in row-major order.
+Hover or click selects the same entry as the keyboard, and the minimal page
+controls are mouse-only. Crossing a page boundary starts the next viewport with
+the first unseen application. These paths share
+`qs ipc -c launcher call -- launcher key <key>`,
+`launcher wheel <dx> <dy> <horizontal>`, `launcher hover <index>`, and
+`launcher query <text>`.
 
 ### Default Niri binding
 
@@ -218,14 +222,15 @@ gap on each axis and `corner-radius` derives the tile radius. All grid views
 share the same tile component and metrics. The bounded viewport is unchanged:
 only the visible slice creates delegates and decodes icons.
 
-The bottom navigation presents `content.bottom-actions` as uniform icon-and-label
+The bottom navigation presents `content.bottom-actions` as uniform glyph-and-label
 buttons: All Applications, Favorites, Recent, and Power by default. Each uses a
-borderless rounded surface, one shared gap, and the configured typeface and
-corner radius. The active entry uses the accent colour for its wash, icon, and
-label; hover uses a slightly stronger neutral wash. The reusable navigation
-tile follows the same row/active-surface/icon-fallback pattern as the topbar
-while reading launcher configuration values. Power remains a separate lazy
-view; its actions are never added to the application grid.
+direct `FiraCode Nerd Font` code point (`U+F0570`, `U+F04CE`, `U+F02DA`, and
+`U+F0425`), a borderless rounded surface, one shared gap, and the configured
+typeface and corner radius. The active entry uses the accent colour for its wash,
+glyph, and label; hover uses a slightly stronger neutral wash. The reusable
+`NavButton.qml` tile and `NerdGlyph.qml` renderer follow the topbar's row and
+active-surface patterns while reading launcher configuration values. Power
+remains a separate lazy view; its actions are never added to the application grid.
 
 The launcher visual language is aligned with the topbar without changing the
 topbar itself: both default to `FiraCode Nerd Font`, size 13, and `#cccccc`

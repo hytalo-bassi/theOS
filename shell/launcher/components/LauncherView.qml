@@ -21,7 +21,9 @@ FocusScope {
     function animationReport(): string {
         return "resultsActive=" + resultsAnimation.running
             + " resultsDuration=" + Config.animationDuration
-            + " resultsFadeFrom=" + Config.resultsFadeFrom;
+            + " resultsFadeFrom=" + Config.resultsFadeFrom
+            + " pageActive=" + grid.pageTransitionActive
+            + " pageX=" + Math.round(grid.pageSlideX);
     }
 
     function powerReport(): string {
@@ -51,6 +53,7 @@ FocusScope {
     // children without reaching through their internal objects.
     function searchReport(): string { return search.searchReport(); }
     function gridReport(): string { return grid.gridReport(); }
+    function pageReport(): string { return grid.pageReport(); }
     function bottomReport(): string { return bottomBar.report(); }
 
     function layoutReport(): string {

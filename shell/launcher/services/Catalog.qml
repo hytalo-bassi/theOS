@@ -71,10 +71,15 @@ Singleton {
 
         const filtered = source.filter(entry => matches(entry, needle))
             .sort(order).slice(0, limit);
+        Controller.catalogChangeActive = true;
         root.results = filtered;
         resultModel.clear();
         for (const entry of filtered)
             resultModel.append({ entry: entry, name: entry.name || entry.id, icon: entry.icon || "" });
+        // Keep the shared selection valid after filtering, view changes, and
+        // catalog rescans. Controller restores its anchored id when possible.
+        Controller.clampSelection();
+        Controller.catalogChangeActive = false;
     }
 
     function setView(nextView, nextQuery) {

@@ -55,6 +55,9 @@ ShellRoot {
         function grid(): string {
             return contentLoader.item ? contentLoader.item.gridReport() : "content=false";
         }
+        function pageState(): string {
+            return contentLoader.item ? contentLoader.item.pageReport() : "content=false";
+        }
         function bottom(): string {
             return contentLoader.item ? contentLoader.item.bottomReport() : "content=false";
         }
@@ -78,7 +81,15 @@ ShellRoot {
         function query(value: string): string { return Controller.setQuery(value); }
         function view(name: string): string { return Controller.setView(name); }
         function select(index: int): string { return "selected=" + Controller.select(index); }
+        // Verification-only source-aware entry point: hover and keyboard use
+        // the same Controller.select() writer in production. The IPC variant
+        // lets a private bus assert pointer state without pointer injection.
+        function hover(index: int): string {
+            return "selected=" + Controller.select(index, "pointer");
+        }
         function activate(): string { return Controller.launchSelected(); }
+        function pagePrev(): string { return "selected=" + Controller.movePage(-1); }
+        function pageNext(): string { return "selected=" + Controller.movePage(1); }
         function setDryRun(value: bool): string {
             Controller.dryRun = value;
             return "dryRun=" + value;

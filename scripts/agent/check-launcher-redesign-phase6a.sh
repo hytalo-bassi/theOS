@@ -30,12 +30,11 @@ check_reuse() {
     arch="$root/docs/architecture.md"
 
     for token in \
-        'import Quickshell' \
         'required property string action' \
-        'property string iconName' \
+        'property string glyph' \
+        'property string glyphFont' \
         'signal clicked()' \
-        'Quickshell.iconPath(root.iconName)' \
-        'asynchronous: true' \
+        'NerdGlyph {' \
         'Config.accentColor' \
         'Config.foregroundColor' \
         'Config.fontFamily' \
@@ -51,7 +50,9 @@ check_reuse() {
         'readonly property string navAction: modelData' \
         'Config.bottomActions' \
         'function labelFor(action: string): string' \
-        'function iconFor(action: string): string' \
+        'function glyphFor(action: string): string' \
+        'String.fromCharCode(0xDB81, 0xDD70)' \
+        'glyph: bar.glyphFor(wrapper.navAction)' \
         'Controller.setView(wrapper.navAction)' \
         'function report(): string' \
         'buttonWidth='
@@ -72,6 +73,11 @@ check_reuse() {
         'Workspaces.qml' \
         'IconItem.qml' \
         'NavButton.qml' \
+        'NerdGlyph.qml' \
+        'U+F0570' \
+        'U+F04CE' \
+        'U+F02DA' \
+        'U+F0425' \
         'does not alter any topbar source file'
     do
         must_grep "$token" "$doc"

@@ -1,0 +1,46 @@
+captured_at=2026-11-29T23:18:53-04:00
+instance=t3n1n9oapt
+head=814b2e0913bfdf4ee6460c3fb77cee6d54d114b2
+--- visible=false baseline
+probe: core=1 content=1 windows=1 windowVisible=false
+status: visible=false view=all query=- selected=0 results=36 content=true config=sessiond/sessiond-invalid-config
+config: source=sessiond status=sessiond-invalid-config accent=#7fc8ff foreground=#cccccc background=#16181c radius=14 blur=false opacity=0.94 columns=5 maxResults=60 views=all,favorites,recent,power bottom=all,favorites,recent,power power=true powerActions=lock,logout,suspend,reboot,shutdown detail=-
+stats: core=1 content=1 windows=1 catalogInit=1 catalogScans=2 searches=8 delegates=517 icons=517 iconFailures=0 activations=5 launches=1 views=all:0,favorites:1,recent:1,power:0 lastActivationMs=0.00 lastLaunch=/usr/lib/firefox/firefox
+catalog: initialized=true entries=36 results=36
+niri-layers:
+Output "eDP-1":
+  Background layer: (empty)
+
+  Bottom layer: (empty)
+
+  Top layer: (empty)
+
+  Overlay layer:
+    Surface:
+      Namespace: "topbar-trigger"
+      Keyboard interactivity: none
+
+--- show
+show: shown
+probe: core=1 content=1 windows=1 windowVisible=true
+status: visible=true view=all query=- selected=0 results=36 content=true config=sessiond/sessiond-invalid-config
+niri-layers:
+Output "eDP-1":
+  Background layer: (empty)
+
+  Bottom layer: (empty)
+
+  Top layer: (empty)
+
+  Overlay layer:
+    Surface:
+      Namespace: "launcher"
+      Keyboard interactivity: on-demand
+
+    Surface:
+      Namespace: "topbar"
+      Keyboard interactivity: none
+
+--- restore hidden
+hide: hidden
+visible: false

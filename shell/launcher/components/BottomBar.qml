@@ -35,6 +35,19 @@ Item {
         }
     }
 
+    // Direct FiraCode Nerd Font code points. Surrogate pairs are used because
+    // all four glyphs live above the BMP; NerdGlyph reports the decoded code
+    // point for verification.
+    function glyphFor(action: string): string {
+        switch (action) {
+        case "all": return String.fromCharCode(0xDB81, 0xDD70); // nf-md-view-grid U+F0570
+        case "favorites": return String.fromCharCode(0xDB81, 0xDCCE); // nf-md-star U+F04CE
+        case "recent": return String.fromCharCode(0xDB80, 0xDEDA); // nf-md-history U+F02DA
+        case "power": return String.fromCharCode(0xDB81, 0xDC25); // nf-md-power U+F0425
+        default: return "";
+        }
+    }
+
     // Diagnostic-only report used by criterion verification. It mirrors the
     // live navigation geometry, mappings, surfaces, and active view.
     function report(): string {
@@ -44,6 +57,8 @@ Item {
         return "entries=" + Config.bottomActions.join(",")
             + " count=" + buttons.count
             + " accent=" + Config.accentColor
+            + " glyphFont=" + (buttons.count > 0
+                ? buttons.itemAt(0).glyphFont.replace(/ /g, "-") : "-")
             + " activeSurfaceOpacity=" + (buttons.count > 0 ? buttons.itemAt(0).surfaceOpacity : 0)
             + " active=" + Controller.view
             + " spacing=" + bar.gap
@@ -76,6 +91,7 @@ Item {
 
                 readonly property string navAction: modelData
                 property alias surfaceOpacity: tile.surfaceOpacity
+                property alias glyphFont: tile.glyphFont
                 function report(): string { return tile.report(); }
 
                 NavButton {
@@ -84,6 +100,7 @@ Item {
                     action: wrapper.navAction
                     label: bar.labelFor(wrapper.navAction)
                     iconName: bar.iconFor(wrapper.navAction)
+                    glyph: bar.glyphFor(wrapper.navAction)
                     active: wrapper.navAction === Controller.view
                     onClicked: Controller.setView(wrapper.navAction)
                 }

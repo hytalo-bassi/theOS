@@ -26,17 +26,21 @@ check_contract() {
 
     for token in \
         'signal searchBlurRequested()' \
+        'signal pageNavigated(int direction)' \
         'property bool searchFocused' \
         'function moveHorizontal(delta: int): int' \
         'function moveVertical(delta: int): int' \
+        'function movePage(delta: int): int' \
         'function escapeSearch(): string' \
         'function wheel(deltaX: real, deltaY: real, horizontal: bool): string' \
         'case "Down":' \
         'return "selected=" + root.moveVertical(1)' \
         'case "Right":' \
         'return "selected=" + root.moveHorizontal(1)' \
+        'case "PageDown":' \
+        'return "selected=" + root.movePage(1)' \
         'if (root.searchFocused && root.query !== "")' \
-        'searchFocused=' 
+        'searchFocused='
     do
         must_grep "$token" "$controller"
     done
@@ -59,7 +63,9 @@ check_contract() {
     done
 
     for token in \
-        'Math.floor(index / limit) * limit' \
+        'Math.floor(Math.max(0, Controller.selected) / limit) * limit' \
+        'property int displayedPageStart: 0' \
+        'pagePhase=' \
         'firstIndex='
     do
         must_grep "$token" "$grid"
@@ -75,9 +81,12 @@ check_contract() {
     for token in \
         'moveHorizontal' \
         'moveVertical' \
+        'movePage' \
         'searchFocused' \
         'Controller.wheel' \
-        'first unseen'
+        'pageNavigated' \
+        'displayedPageStart' \
+        'no-duplicate-tail'
     do
         must_grep "$token" "$doc"
     done

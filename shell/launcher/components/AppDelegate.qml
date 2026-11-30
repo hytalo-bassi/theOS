@@ -177,9 +177,13 @@ Item {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
+        // Hover writes the same authoritative selection used by keys, wheel,
+        // and IPC. Leaving the tile does not clear it, so keyboard navigation
+        // resumes from the last pointer-selected application.
+        onEntered: Controller.select(itemIndex, "pointer")
         onClicked: {
             Controller.select(itemIndex, "pointer");
-            Controller.activate();
+            Controller.launchSelected();
         }
     }
 

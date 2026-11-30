@@ -1,4 +1,5 @@
 import QtQuick
+import qs.components
 import qs.services
 
 // Primary application grid.
@@ -9,12 +10,28 @@ import qs.services
 // round of icon status events) on every activation. Only the bounded visible
 // slice is represented, so a large catalog does not create a delegate per
 // application.
+//
+// The page is derived from Controller.selected and the measured capacity. The
+// grid reports capacity upward and never stores a second page cursor.
 Item {
     id: root
 
-    // First result represented by the viewport. Arrow/page navigation advances
-    // this window when the selection moves outside it.
-    property int offset: 0
+    // First result represented by the authoritative page. Kept as a read-only
+    // mirror for layout bindings and diagnostics.
+    readonly property int offset: Controller.pageStart
+    // During a visible page slide the old page stays on screen until the exit
+    // half finishes; this is the page the resident delegates are showing.
+    // Owned visual state, not a binding: the derived page may change at the
+    // start of a slide while the old slots remain on screen until the exit
+    // half finishes. Component.onCompleted assigns the initial value, which
+    // breaks any implicit binding.
+    property int displayedPageStart: 0
+    property bool pageTransitionActive: false
+    property string pagePhase: "idle"
+    property real pageSlideX: 0
+    property real pageExitTarget: 0
+    property real pageEnterFrom: 0
+    property bool suppressPageAnimation: false
     // The Repeater model is a fixed set of slots updated in place. A layout-only
     // config change must reposition existing delegates, not recreate them or
     // reload icons, so the model itself is never replaced. Only stable scalar
@@ -36,6 +53,17 @@ Item {
         return Math.max(1, Math.min(Config.effectiveMaxVisible, cells));
     }
 
+    function syncCapacity() {
+        const value = root.capacity();
+        if (Controller.gridCapacity === value)
+            return;
+        // A capacity change can move the selected index to another derived
+        // page. Apply that immediately; only explicit page navigation slides.
+        root.suppressPageAnimation = true;
+        Controller.gridCapacity = value;
+        root.suppressPageAnimation = false;
+    }
+
     function ensureModelSlots() {
         // Create slots only for the current bounded catalog slice. Configured
         // rows/columns can change which slots are visible without changing the
@@ -48,15 +76,17 @@ Item {
     }
 
     function refreshVisible() {
+        root.syncCapacity();
         ensureModelSlots();
         const count = Catalog.results.length;
         const limit = Math.min(count, capacity());
         const maxOffset = Math.max(0, count - limit);
-        if (root.offset > maxOffset)
-            root.offset = maxOffset;
+        const displayed = Math.max(0, Math.min(root.displayedPageStart, maxOffset));
+        if (displayed !== root.displayedPageStart)
+            root.displayedPageStart = displayed;
         for (let i = 0; i < viewportModel.count; i++) {
             const active = i < limit;
-            const index = active ? root.offset + i : -1;
+            const index = active ? root.displayedPageStart + i : -1;
             const current = viewportModel.get(i);
             if (current.entryIndex !== index || current.visible !== active
                 || current.resultVersion !== root.resultVersion)
@@ -68,16 +98,41 @@ Item {
         }
     }
 
-    function ensureVisible(index) {
+    function applyPageStart() {
+        // Immediate path used while hidden, with zero-duration animations, and
+        // after an interrupted slide. No delegates are created or destroyed.
+        // Use the authoritative selection and this grid's capacity: derived
+        // Controller.pageStart can still be one notification behind when this
+        // is called from the page-navigated signal.
+        pageExit.stop();
+        pageEnter.stop();
         const limit = Math.max(1, capacity());
-        // Page by full viewport so a boundary crossing starts with the first
-        // unseen entry instead of repeating the previous page's tail.
-        const next = Math.floor(index / limit) * limit;
-        const clamped = Math.max(0, Math.min(next, Math.max(0, Catalog.results.length - limit)));
-        if (clamped !== root.offset) {
-            root.offset = clamped;
-            root.refreshVisible();
+        const start = Math.floor(Math.max(0, Controller.selected) / limit) * limit;
+        const maxOffset = Math.max(0, Catalog.results.length - limit);
+        root.displayedPageStart = Math.max(0, Math.min(start, maxOffset));
+        root.pageSlideX = 0;
+        root.pageTransitionActive = false;
+        root.pagePhase = "idle";
+        root.refreshVisible();
+    }
+
+    function beginPageTransition(direction: int) {
+        if (!Controller.visible || Config.animationDuration <= 0
+            || root.suppressPageAnimation || Controller.catalogChangeActive) {
+            root.applyPageStart();
+            return;
         }
+        // A second page command settles the first slide before starting its
+        // own bounded one-shot animation.
+        if (root.pageTransitionActive)
+            root.applyPageStart();
+        const width = Math.max(1, gridArea.width);
+        root.pageExitTarget = direction > 0 ? -width : width;
+        root.pageEnterFrom = direction > 0 ? width : -width;
+        root.pageSlideX = 0;
+        root.pageTransitionActive = true;
+        root.pagePhase = "exit";
+        pageExit.restart();
     }
 
     // Diagnostic-only report used by criterion verification. It reads the same
@@ -115,10 +170,35 @@ Item {
             + " capacity=" + root.capacity()
             + " entries=" + Catalog.results.length
             + " page=" + root.offset
+            + " pageIndex=" + Controller.pageIndex
+            + " pageCount=" + Controller.pageCount
+            + " pageStart=" + Controller.pageStart
+            + " displayedPageStart=" + root.displayedPageStart
+            + " pageTransition=" + root.pageTransitionActive
+            + " pagePhase=" + root.pagePhase
+            + " pageSlideX=" + Math.round(root.pageSlideX)
+            + " pageControls=" + pageControls.visible
+            + " pagePrevEnabled=" + (Controller.pageIndex > 0)
+            + " pageNextEnabled=" + (Controller.pageIndex < Controller.pageCount - 1)
             + " firstIndex=" + (root.visibleCount > 0 ? viewportModel.get(0).entryIndex : -1)
             + " selected=" + Controller.selected
             + " selectionSource=" + Controller.selectionSource
             + " selectedTile=" + selected;
+    }
+
+    // Focused diagnostic for horizontal page state and the one-shot slide.
+    function pageReport(): string {
+        return "page=" + root.offset
+            + " pageIndex=" + Controller.pageIndex
+            + " pageCount=" + Controller.pageCount
+            + " pageStart=" + Controller.pageStart
+            + " displayedPageStart=" + root.displayedPageStart
+            + " pageTransition=" + root.pageTransitionActive
+            + " pagePhase=" + root.pagePhase
+            + " pageSlideX=" + Math.round(root.pageSlideX)
+            + " pageControls=" + pageControls.visible
+            + " pagePrevEnabled=" + (Controller.pageIndex > 0)
+            + " pageNextEnabled=" + (Controller.pageIndex < Controller.pageCount - 1);
     }
 
     Text {
@@ -132,6 +212,87 @@ Item {
         font.family: Config.fontFamily
         font.pixelSize: Config.fontSize + 1
         font.bold: true
+    }
+
+    Row {
+        id: pageControls
+        anchors.right: parent.right
+        anchors.rightMargin: Config.sectionGap
+        anchors.verticalCenter: heading.verticalCenter
+        spacing: Config.navIconGap
+        visible: Controller.view === "all" && Controller.pageCount > 1
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Page " + (Controller.pageIndex + 1) + " / " + Controller.pageCount
+            color: Config.foregroundColor
+            opacity: Config.subtleOpacity
+            font.family: Config.fontFamily
+            font.pixelSize: Config.fontSize
+        }
+
+        Rectangle {
+            width: Config.navHeight
+            height: Config.navHeight
+            radius: Config.navRadius
+            color: Config.foregroundColor
+            opacity: prevMouse.containsMouse && Controller.pageIndex > 0
+                ? Config.hoverOpacity : Config.idleOpacity
+            border.width: Config.focusBorderWidth
+            border.color: Config.borderColor
+            enabled: Controller.pageIndex > 0
+
+            NerdGlyph {
+                anchors.fill: parent
+                // nf-md-chevron-left U+F0141
+                glyph: String.fromCharCode(0xDB80, 0xDD41)
+                pixelSize: Config.fontSize
+                color: parent.enabled ? Config.accentColor : Config.foregroundColor
+            }
+
+            MouseArea {
+                id: prevMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (Controller.pageIndex > 0)
+                        Controller.movePage(-1);
+                }
+            }
+        }
+
+        Rectangle {
+            width: Config.navHeight
+            height: Config.navHeight
+            radius: Config.navRadius
+            color: Config.foregroundColor
+            opacity: nextMouse.containsMouse
+                && Controller.pageIndex < Controller.pageCount - 1
+                ? Config.hoverOpacity : Config.idleOpacity
+            border.width: Config.focusBorderWidth
+            border.color: Config.borderColor
+            enabled: Controller.pageIndex < Controller.pageCount - 1
+
+            NerdGlyph {
+                anchors.fill: parent
+                // nf-md-chevron-right U+F0142
+                glyph: String.fromCharCode(0xDB80, 0xDD42)
+                pixelSize: Config.fontSize
+                color: parent.enabled ? Config.accentColor : Config.foregroundColor
+            }
+
+            MouseArea {
+                id: nextMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (Controller.pageIndex < Controller.pageCount - 1)
+                        Controller.movePage(1);
+                }
+            }
+        }
     }
 
     Item {
@@ -162,25 +323,66 @@ Item {
         readonly property real gridOffset: Math.max(0,
             (width - cellWidth * Config.effectiveColumns) / 2)
 
-        Repeater {
-            id: viewport
-            model: viewportModel
+        // One bounded surface moves horizontally during a page change. The
+        // Repeater's stable delegates are reused; only their scalar slot roles
+        // update when the exit half of the slide completes.
+        Item {
+            id: pageSurface
+            anchors.fill: parent
+            x: root.pageSlideX
 
-            delegate: AppDelegate {
-                visible: model.visible
-                entry: model.resultVersion >= 0
-                    && model.entryIndex >= 0
-                    && model.entryIndex < Catalog.results.length
-                    ? Catalog.results[model.entryIndex] : undefined
-                itemIndex: model.entryIndex
-                width: gridArea.cellWidth
-                height: gridArea.cellHeight
-                x: gridArea.gridOffset
-                    + ((model.entryIndex - root.offset) % Math.max(1, Config.effectiveColumns))
-                    * gridArea.cellWidth
-                y: Math.floor((model.entryIndex - root.offset)
-                    / Math.max(1, Config.effectiveColumns)) * gridArea.cellHeight
+            Repeater {
+                id: viewport
+                model: viewportModel
+
+                delegate: AppDelegate {
+                    visible: model.visible
+                    entry: model.resultVersion >= 0
+                        && model.entryIndex >= 0
+                        && model.entryIndex < Catalog.results.length
+                        ? Catalog.results[model.entryIndex] : undefined
+                    itemIndex: model.entryIndex
+                    width: gridArea.cellWidth
+                    height: gridArea.cellHeight
+                    x: gridArea.gridOffset
+                        + ((model.entryIndex - root.displayedPageStart) % Math.max(1, Config.effectiveColumns))
+                        * gridArea.cellWidth
+                    y: Math.floor((model.entryIndex - root.displayedPageStart)
+                        / Math.max(1, Config.effectiveColumns)) * gridArea.cellHeight
+                }
             }
+        }
+    }
+
+    NumberAnimation {
+        id: pageExit
+        target: root
+        property: "pageSlideX"
+        from: 0
+        to: root.pageExitTarget
+        duration: Config.animationDuration
+        easing.type: Easing.OutCubic
+        onFinished: {
+            root.displayedPageStart = Controller.pageStart;
+            root.refreshVisible();
+            root.pageSlideX = root.pageEnterFrom;
+            root.pagePhase = "enter";
+            pageEnter.restart();
+        }
+    }
+
+    NumberAnimation {
+        id: pageEnter
+        target: root
+        property: "pageSlideX"
+        from: root.pageEnterFrom
+        to: 0
+        duration: Config.animationDuration
+        easing.type: Easing.OutCubic
+        onFinished: {
+            root.pageSlideX = 0;
+            root.pageTransitionActive = false;
+            root.pagePhase = "idle";
         }
     }
 
@@ -194,7 +396,11 @@ Item {
 
     Connections {
         target: Controller
-        function onSelectedChanged() { root.ensureVisible(Controller.selected); }
+        function onPageNavigated(direction) { root.beginPageTransition(direction); }
+        function onVisibleChanged() {
+            if (!Controller.visible)
+                root.applyPageStart();
+        }
     }
 
     Connections {
@@ -210,5 +416,5 @@ Item {
         function onVerticalSpacingChanged() { root.refreshVisible(); }
     }
 
-    Component.onCompleted: root.refreshVisible()
+    Component.onCompleted: root.applyPageStart()
 }

@@ -1,0 +1,71 @@
+task:
+  id: task-20261130-launcher-redesign-phase6b
+  description: "Redesign launcher keyboard and wheel navigation with row-major horizontal movement, page-local vertical movement, explicit Escape semantics, wheel integration, and derived non-duplicating viewport paging"
+  source_paths:
+    - shell/launcher/components/LauncherView.qml
+    - shell/launcher/components/LauncherGrid.qml
+    - shell/launcher/components/SearchField.qml
+    - shell/launcher/services/Controller.qml
+    - shell/launcher/services/Config.qml
+    - shell/launcher/shell.qml
+    - scripts/agent/check-launcher.sh
+    - scripts/agent/check-launcher-redesign-phase6b.sh
+    - README.md
+    - docs/architecture.md
+    - docs/design/launcher-redesign/phase6b-keyboard.md
+    - docs/verification/tasks/task-20261130-launcher-redesign-phase6b.yaml
+  criteria:
+    - id: crit-key-axis
+      description: "Arrow keys follow row-major horizontal order and page-local vertical clamping, and Enter launches the selected application"
+      expected_outcome: "Right/Left move in row-major order across rows and page boundaries, Up/Down move one row only inside the current page and clamp there, and Enter records a dry-run launch of the selected entry"
+      verification_method: "sh scripts/agent/check-launcher.sh keyboard-axis"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_KEYBOARD_AXIS_OK
+
+    - id: crit-escape-focus
+      description: "Escape clears search focus first and exits the launcher only when search is not focused"
+      expected_outcome: "With the search input focused, Escape clears the query while keeping the launcher visible; a second Escape hides it; with focus elsewhere, Escape hides immediately"
+      verification_method: "sh scripts/agent/check-launcher.sh keyboard-escape"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_KEYBOARD_ESCAPE_OK
+
+    - id: crit-wheel-axis
+      description: "Vertical wheel stays inside the page and Shift or horizontal wheel follows row-major movement"
+      expected_outcome: "Wheel-down and wheel-up move one row inside the current page and clamp there, Shift/horizontal wheel moves in row-major order and crosses pages, and boundary paging does not duplicate the previous page's last entry"
+      verification_method: "sh scripts/agent/check-launcher.sh keyboard-wheel"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_KEYBOARD_WHEEL_OK
+
+    - id: crit-contract
+      description: "Keyboard and wheel behaviour is documented and guarded by a static source contract"
+      expected_outcome: "Static check confirms the shared key path, derived page state, row-major and page-local movement functions, horizontal-only page feedback, search-focus Escape branch, and wheel handling with no per-keypress model recreation"
+      verification_method: "sh scripts/agent/check-launcher-redesign-phase6b.sh contract"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: PHASE6B_CONTRACT_OK
+
+    - id: crit-regression
+      description: "Phase 6.a and the full launcher regression remain passing after keyboard redesign"
+      expected_outcome: "The Phase 6.a bottom-navigation task and the 14-criterion launcher task derive VERIFIED COMPLETE"
+      verification_method: "sh -c 'make verify-task TASK_ID=task-20261130-launcher-redesign-phase6a && make verify-task TASK_ID=task-20261129-launcher'"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: VERIFIED COMPLETE

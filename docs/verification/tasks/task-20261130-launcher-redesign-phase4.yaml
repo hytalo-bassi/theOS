@@ -1,0 +1,75 @@
+task:
+  id: task-20261130-launcher-redesign-phase4
+  description: "Redesign the launcher application grid with spacious app tiles, readable names, distinct selection/hover/keyboard-focus states, and preserved lazy asynchronous icons"
+  source_paths:
+    - shell/launcher/components/AppDelegate.qml
+    - shell/launcher/components/LauncherGrid.qml
+    - shell/launcher/components/LauncherView.qml
+    - shell/launcher/services/Controller.qml
+    - shell/launcher/services/Config.qml
+    - shell/launcher/shell.qml
+    - shell/launcher/views/FavoritesView.qml
+    - shell/launcher/views/RecentView.qml
+    - shell/launcher/config.yaml
+    - sessiond/schemas/config.launcher.json
+    - scripts/agent/check-launcher.sh
+    - scripts/agent/check-launcher-redesign-phase4.sh
+    - README.md
+    - docs/architecture.md
+    - docs/verification/tasks/task-20261130-launcher-redesign-phase4.yaml
+  criteria:
+    - id: crit-grid-structure
+      description: "Application tiles use a large icon, centered readable name, uniform spacing, subtle rounded selection, hover styling, and keyboard-focus state"
+      expected_outcome: "A manual-config runtime reports uniform cells, configured icon size and padding-derived spacing, rounded tiles, accent selection background and border, distinct hover styling, keyboard-focus indicator, centered single-line elided names, and asynchronous icon loading"
+      verification_method: "sh scripts/agent/check-launcher.sh grid"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_GRID_OK
+
+    - id: crit-grid-lazy
+      description: "The redesigned grid keeps bounded delegates and asynchronous icon loading across repeated activation"
+      expected_outcome: "With 60 catalog entries, the grid creates fewer delegates and icon loads than entries, and hide/show cycles create no additional delegates, icon loads, or catalog initializations"
+      verification_method: "sh scripts/agent/check-launcher.sh grid-lazy"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_GRID_LAZY_OK
+
+    - id: crit-grid-schema
+      description: "Grid metrics and documentation agree across launcher defaults, manual config, canonical schema, and source contract"
+      expected_outcome: "The default icon size is 52 with a cell height that preserves three visible rows, and the QML source contains the lazy Repeater, async icon, hover, elision, selection, and keyboard-focus bindings"
+      verification_method: "sh scripts/agent/check-launcher-redesign-phase4.sh schema"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: PHASE4_SCHEMA_OK
+
+    - id: crit-grid-visual
+      description: "The redesigned application grid is captured as real rendered output with a subtle selected tile"
+      expected_outcome: "Native Niri PNG artifacts and runtime grid diagnostics show a bounded accent-colored selection cluster inside the grid area, absent while hidden, with the selected index matching keyboard navigation"
+      verification_method: "sh scripts/agent/check-launcher.sh grid-visual"
+      evidence_type: visual
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+        - artifact
+      expected_output: LAUNCHER_GRID_VISUAL_OK
+
+    - id: crit-regression
+      description: "Search, keyboard navigation, automatic focus, Enter-to-launch, and the resident lifecycle still pass after the grid redesign"
+      expected_outcome: "The full 14-criterion launcher task derives VERIFIED COMPLETE"
+      verification_method: "make verify-task TASK_ID=task-20261129-launcher"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: VERIFIED COMPLETE

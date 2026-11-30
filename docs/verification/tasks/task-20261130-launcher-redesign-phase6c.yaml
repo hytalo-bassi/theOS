@@ -1,0 +1,59 @@
+task:
+  id: task-20261130-launcher-redesign-phase6c
+  description: "Add bounded one-shot animations for search result changes, new result sets, and Escape/application-launch transitions without continuous work"
+  source_paths:
+    - shell/launcher/services/Config.qml
+    - shell/launcher/services/Controller.qml
+    - shell/launcher/components/LauncherView.qml
+    - shell/launcher/components/AppDelegate.qml
+    - shell/launcher/shell.qml
+    - scripts/agent/check-launcher.sh
+    - scripts/agent/check-launcher-redesign-phase6c.sh
+    - README.md
+    - docs/architecture.md
+    - docs/design/launcher-redesign/phase6c-animations.md
+    - docs/verification/tasks/task-20261130-launcher-redesign-phase6c.yaml
+  criteria:
+    - id: crit-result-animation
+      description: "Search result changes and new result sets run a bounded one-shot fade"
+      expected_outcome: "A query change and a view switch start resultsActive=true, finish at resultsActive=false, and no animation remains active while idle"
+      verification_method: "sh scripts/agent/check-launcher.sh animation-results"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_ANIMATION_RESULTS_OK
+
+    - id: crit-exit-animation
+      description: "Escape and application launch fade the popup before unmapping, and a new show cancels the fade"
+      expected_outcome: "During exit visible=false while windowVisible=true with 0<cardOpacity<1; afterwards the window is unmapped, opacity resets, timers are inactive, and rapid show restores opacity immediately"
+      verification_method: "sh scripts/agent/check-launcher.sh animation-exit"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_ANIMATION_EXIT_OK
+
+    - id: crit-animation-contract
+      description: "Animation sources are documented and contain no repeating timers or animations"
+      expected_outcome: "Static check confirms one-shot result and exit animations, the rendered/visible split, and no repeat:true in launcher sources"
+      verification_method: "sh scripts/agent/check-launcher-redesign-phase6c.sh contract"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: PHASE6C_CONTRACT_OK
+
+    - id: crit-regression
+      description: "Keyboard, wheel, bottom navigation, and the full launcher regression remain passing"
+      expected_outcome: "Phase 6.b and the full launcher task derive VERIFIED COMPLETE after the animation changes"
+      verification_method: "sh -c 'make verify-task TASK_ID=task-20261130-launcher-redesign-phase6b && make verify-task TASK_ID=task-20261129-launcher'"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: VERIFIED COMPLETE

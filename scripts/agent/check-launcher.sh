@@ -2692,11 +2692,13 @@ inner_bottom_nav() {
     must_contain "$config" 'bottom=all,favorites,recent,power' "config bottom actions"
     assert_layout_health "$layout"
 
+    expect_field "$bottom" glyphFont FiraCode-Nerd-Font "bottom navigation glyph font"
+
     for spec in \
-        'all|All Applications|view-grid|#7fc8ff|true' \
-        'favorites|Favorites|star|#cccccc|false' \
-        'recent|Recent|view-history|#cccccc|false' \
-        'power|Power|system-shutdown|#cccccc|false'
+        'all|All Applications|view-grid|U+F0570|#7fc8ff|true' \
+        'favorites|Favorites|star|U+F04CE|#cccccc|false' \
+        'recent|Recent|view-history|U+F02DA|#cccccc|false' \
+        'power|Power|system-shutdown|U+F0425|#cccccc|false'
     do
         action=${spec%%|*}
         rest=${spec#*|}
@@ -2704,12 +2706,19 @@ inner_bottom_nav() {
         rest=${rest#*|}
         icon=${rest%%|*}
         rest=${rest#*|}
+        glyph=${rest%%|*}
+        rest=${rest#*|}
         surface=${rest%%|*}
         active=${rest##*|}
         part=$(printf '%s\n' "$bottom" | tr '|' '\n' | grep "action=$action," || true)
         [ -n "$part" ] || fail "bottom navigation has no $action button: $bottom"
         must_contain "$part" "label=$label" "wrong $action label"
-        must_contain "$part" "icon=$icon" "wrong $action icon"
+        must_contain "$part" "icon=$icon" "wrong $action semantic icon"
+        must_contain "$part" "glyph=$glyph" "wrong $action glyph"
+        must_contain "$part" "glyphFont=FiraCode-Nerd-Font" "wrong $action glyph font"
+        must_contain "$part" "glyphReady=true" "$action glyph was not rendered"
+        must_contain "$part" "glyphSize=16" "wrong $action glyph size"
+        must_contain "$part" "glyphWeight=500" "wrong $action glyph weight"
         must_contain "$part" "surface=$surface" "wrong $action surface"
         must_contain "$part" "active=$active" "wrong $action state"
         must_contain "$part" "width=144" "non-uniform $action width"
@@ -2946,21 +2955,25 @@ inner_keyboard_axis() {
     wait_for_call_field_eq delegates 6 100 grid
 
     call select 0 >/dev/null
-    expect "$(call key Right)" "selected=1" "Right moves one column"
-    expect "$(call key Right)" "selected=2" "Right reaches the last column"
-    expect "$(call key Right)" "selected=2" "Right clamps at the row edge"
-    expect "$(call key Left)" "selected=1" "Left moves one column back"
-    expect "$(call key Left)" "selected=0" "Left reaches the first column"
-    expect "$(call key Left)" "selected=0" "Left clamps at the row edge"
-
-    expect "$(call key Down)" "selected=3" "Down moves one row"
-    expect "$(call key Down)" "selected=6" "Down crosses the viewport edge"
+    expect "$(call key Right)" "selected=1" "Right moves one cell"
+    expect "$(call key Right)" "selected=2" "Right crosses to the next row"
+    expect "$(call key Right)" "selected=3" "Right continues in row-major order"
+    expect "$(call key Right)" "selected=4" "Right continues in row-major order"
+    expect "$(call key Right)" "selected=5" "Right reaches the last cell of the page"
+    expect "$(call key Right)" "selected=6" "Right crosses to the next page"
     wait_for_call_field_eq page 6 100 grid
+    wait_for_call_field_eq firstIndex 6 100 grid
     paged=$(call grid)
     expect_field "$paged" firstIndex 6 "next page starts at the first unseen entry"
+    expect_field "$paged" displayedPageStart 6 "visible page settled after crossing"
     expect_field "$paged" selected 6 "selected entry after paging"
-    expect "$(call key Up)" "selected=3" "Up returns to the previous row"
-    wait_for_call_field_eq page 0 100 grid
+    expect "$(call key Left)" "selected=5" "Left crosses back to the previous page"
+
+    expect "$(call select 0)" "selected=0" "reset to first cell"
+    expect "$(call key Down)" "selected=3" "Down moves one row"
+    expect "$(call key Down)" "selected=3" "Down clamps at the page's last row"
+    expect "$(call key Up)" "selected=0" "Up returns to the first row"
+    expect "$(call key Up)" "selected=0" "Up clamps at the page's first row"
 
     expect "$(call setDryRun true)" "dryRun=true" "keyboard launch dry run"
     before_launch=$(call grid)
@@ -3026,21 +3039,27 @@ inner_keyboard_wheel() {
     wait_for_call_field_eq delegates 6 100 grid
 
     expect "$(call wheel 0 120 false)" "selected=3" "wheel down moves one row"
+    expect "$(call wheel 0 120 false)" "selected=3" "wheel down clamps inside the page"
     expect "$(call wheel 0 -120 false)" "selected=0" "wheel up moves one row"
+    expect "$(call wheel 0 -120 false)" "selected=0" "wheel up clamps inside the page"
     expect "$(call wheel 120 0 true)" "selected=1" "Shift wheel moves right"
     expect "$(call wheel -120 0 true)" "selected=0" "Shift wheel moves left"
     expect "$(call wheel 120 0 false)" "selected=1" "horizontal wheel delta moves right"
 
     call select 5 >/dev/null
-    expect "$(call wheel 0 120 false)" "selected=8" "wheel crosses the page boundary"
+    expect "$(call wheel 0 120 false)" "selected=5" "vertical wheel never crosses a page"
+    expect "$(call wheel 120 0 true)" "selected=6" "horizontal wheel crosses the page boundary"
     wait_for_call_field_eq page 6 100 grid
+    wait_for_call_field_eq firstIndex 6 100 grid
     paged=$(call grid)
     expect_field "$paged" firstIndex 6 "wheel paging has no duplicate tail"
+    expect_field "$paged" displayedPageStart 6 "wheel page settled visibly"
     expect_field "$paged" page 6 "wheel page offset"
-    expect_field "$paged" selected 8 "wheel selected entry after paging"
+    expect_field "$paged" selected 6 "wheel selected entry after paging"
 
-    expect "$(call wheel 0 -120 false)" "selected=5" "wheel returns across the boundary"
+    expect "$(call wheel -120 0 true)" "selected=5" "horizontal wheel returns across the boundary"
     wait_for_call_field_eq page 0 100 grid
+    wait_for_call_field_eq firstIndex 0 100 grid
     returned=$(call grid)
     expect_field "$returned" firstIndex 0 "reverse wheel paging has no duplicate tail"
 
@@ -3332,6 +3351,585 @@ inner_phase8_invalid() {
     echo "LAUNCHER_PHASE8_INVALID_OK"
 }
 
+write_single_app() {
+    dir=$1
+    number=$2
+    id=$(printf 'theos-test-%03d' "$number")
+    cat > "$dir/$id.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Test App $number
+GenericName=Launcher Verification
+Comment=Generated launcher criterion entry
+Exec=/bin/true $id
+Icon=utilities-terminal
+Categories=Utility;
+Keywords=theos-test launcher $id;
+EOF
+}
+
+ux_prepare() {
+    count=$1
+    columns=$2
+    rows=$3
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52
+        | .content.columns = '"$columns"'
+        | .content.rows = '"$rows" "$stage/config.yaml"
+    generate_apps "$stage/data/applications" "$count"
+    launch_qs "$stage/config.yaml"
+    expect "$(call show)" shown "ux show"
+    wait_for_call_field_min entries "$count" 100 grid
+    expected_delegates=$((columns * rows))
+    if [ "$count" -lt "$expected_delegates" ]; then
+        expected_delegates=$count
+    fi
+    wait_for_call_field_eq delegates "$expected_delegates" 100 grid
+}
+
+ux_expect_nav() {
+    index=$1
+    page=$2
+    source=$3
+    label=$4
+    grid=$(call grid)
+    expect_field "$grid" selected "$index" "$label selected"
+    expect_field "$grid" page "$page" "$label page"
+    expect_field "$grid" selectionSource "$source" "$label selection source"
+}
+
+inner_ux_keyboard() {
+    ux_prepare 30 3 2
+
+    ux_expect_nav 0 0 keyboard "initial selection"
+
+    expect "$(call key Right)" "selected=1" "Right moves one column"
+    expect "$(call key Right)" "selected=2" "Right reaches row end"
+    expect "$(call key Right)" "selected=3" "Right continues in row-major order"
+    expect "$(call key Right)" "selected=4" "Right continues in row-major order"
+    expect "$(call key Right)" "selected=5" "Right reaches the page end"
+    ux_expect_nav 5 0 keyboard "before horizontal page crossing"
+    expect "$(call key Right)" "selected=6" "Right crosses to the next page"
+    ux_expect_nav 6 6 keyboard "after horizontal page crossing"
+    grid=$(call grid)
+    expect_field "$grid" pageIndex 1 "page index after Right"
+    expect_field "$grid" pageCount 5 "page count"
+
+    expect "$(call key Left)" "selected=5" "Left returns to previous page last cell"
+    ux_expect_nav 5 0 keyboard "after Left page crossing"
+    call select 0 >/dev/null
+    expect "$(call key Left)" "selected=0" "Left clamps at first cell"
+
+    expect "$(call key Down)" "selected=3" "Down moves one row inside the page"
+    expect "$(call key Down)" "selected=3" "Down clamps at the page bottom"
+    ux_expect_nav 3 0 keyboard "after Down clamp"
+    expect "$(call key Up)" "selected=0" "Up moves one row inside the page"
+    expect "$(call key Up)" "selected=0" "Up clamps at the page top"
+
+    call select 5 >/dev/null
+    expect "$(call key Down)" "selected=5" "Down does not leave the last row"
+    expect "$(call key Up)" "selected=2" "Up stays on the current page"
+    call select 6 >/dev/null
+    expect "$(call key Up)" "selected=6" "Up does not leave the first row of a page"
+    expect "$(call key Down)" "selected=9" "Down stays inside the second page"
+    ux_expect_nav 9 6 keyboard "page-local vertical movement"
+
+    expect "$(call key End)" "selected=29" "End selects the real last result"
+    ux_expect_nav 29 24 keyboard "final partial page"
+    expect "$(call key Down)" "selected=29" "Down clamps in partial page"
+    expect "$(call key Right)" "selected=29" "Right clamps in partial page"
+    expect "$(call key Left)" "selected=28" "Left moves inside the final page"
+    call select 24 >/dev/null
+    expect "$(call key Left)" "selected=23" "Left returns to previous page"
+
+    call select 0 >/dev/null
+    expect "$(call key PageDown)" "selected=6" "PageDown moves to the next page start"
+    expect "$(call key PageUp)" "selected=5" "PageUp moves to the previous page end"
+
+    # A filtered result set produces a real partial final page.
+    call select 0 >/dev/null
+    expect "$(call query theos-test-01)" accepted "partial page query"
+    wait_for_call_field_eq results 10 100 status
+    ux_expect_nav 0 0 keyboard "filtered partial page start"
+    call select 5 >/dev/null
+    expect "$(call key Right)" "selected=6" "Right enters partial page"
+    expect "$(call key Down)" "selected=9" "Down respects partial page cells"
+    expect "$(call key Down)" "selected=9" "Down clamps in partial page"
+    expect "$(call key Right)" "selected=9" "Right clamps in partial page"
+    ux_expect_nav 9 6 keyboard "partial page boundary"
+    expect "$(call key Left)" "selected=8" "Left stays inside partial page"
+    expect "$(call key Left)" "selected=7" "Left stays inside partial page"
+    expect "$(call key Left)" "selected=6" "Left reaches partial page start"
+    expect "$(call key Left)" "selected=5" "Left returns from partial page"
+    expect "$(call query '')" accepted "clear query"
+    wait_for_call_field_eq results 30 100 status
+    ux_expect_nav 6 6 keyboard "selection restored after clearing query"
+
+    expect "$(call query not-present)" accepted "empty query"
+    wait_for_call_field_eq results 0 100 status
+    ux_expect_nav 0 0 keyboard "empty result selection"
+    grid=$(call grid)
+    must_contain "$grid" "selectedTile=none" "empty query selected a tile"
+    expect "$(call key Down)" "selected=0" "Down with no results"
+    expect "$(call key Right)" "selected=0" "Right with no results"
+    expect "$(call query '')" accepted "restore after empty query"
+    wait_for_call_field_eq results 30 100 status
+    ux_expect_nav 6 6 keyboard "selection restored after empty query"
+
+    echo "$grid"
+    echo "LAUNCHER_UX_KEYBOARD_OK"
+}
+
+inner_ux_pointer() {
+    ux_prepare 30 3 2
+
+    expect "$(call hover 4)" "selected=4" "pointer hover selects"
+    grid=$(call grid)
+    expect_field "$grid" selectionSource pointer "hover selection source"
+    must_contain "$grid" "keyboardFocus=false" "hover used keyboard focus"
+
+    expect "$(call key Right)" "selected=5" "keyboard resumes from hover"
+    ux_expect_nav 5 0 keyboard "keyboard after hover"
+
+    expect "$(call hover 6)" "selected=6" "pointer hover crosses page"
+    wait_for_call_field_eq pageStart 6 50 pageState
+    wait_for_call_field_eq pageTransition false 50 pageState
+    ux_expect_nav 6 6 pointer "pointer page crossing"
+
+    expect "$(call pagePrev)" "selected=5" "page control moves left"
+    ux_expect_nav 5 0 keyboard "page control previous"
+    expect "$(call pageNext)" "selected=6" "page control moves right"
+    ux_expect_nav 6 6 keyboard "page control next"
+    state=$(call pageState)
+    expect_field "$state" pageControls true "page controls visible"
+    expect_field "$state" pagePrevEnabled true "previous control enabled"
+    expect_field "$state" pageNextEnabled true "next control enabled"
+
+    expect "$(call wheel 0 120 false)" "selected=9" "wheel resumes from pointer"
+    expect "$(call wheel -120 0 true)" "selected=8" "horizontal wheel stays row-major"
+
+    expect "$(call setDryRun true)" "dryRun=true" "pointer dry run"
+    expect "$(call hover 1)" "selected=1" "pointer selects launch target"
+    launched=$(call activate)
+    # Results sort by display name, so global index 1 is Test App 10.
+    must_contain "$launched" "dry-run:/bin/true theos-test-010" \
+        "pointer click parity launched the wrong app"
+    stats=$(call stats)
+    must_contain "$stats" "lastLaunch=/bin/true theos-test-010" \
+        "pointer click parity did not record the selected app"
+
+    expect "$(call view favorites)" "favorites" "bottom view switch"
+    bottom=$(call bottom)
+    expect_field "$bottom" active favorites "bottom active after view switch"
+    expect "$(call view all)" "all" "bottom view return"
+    ux_expect_nav 0 0 keyboard "view switch resets selection"
+
+    echo "$bottom"
+    echo "$stats"
+    echo "LAUNCHER_UX_POINTER_OK"
+}
+
+inner_ux_transitions() {
+    ux_prepare 30 3 2
+
+    expect "$(call setAnimationDuration 1500)" "animationDuration=1500" \
+        "transition sampling duration"
+    call resetStats >/dev/null
+    before=$(call stats)
+    expect "$(call select 5)" "selected=5" "transition starting cell"
+    expect "$(call key Right)" "selected=6" "transition crosses the page boundary"
+
+    moving=$(wait_for_call_text_capture "pagePhase=exit" 40 pageState)
+    expect_field "$moving" pageStart 6 "moving page start"
+    expect_field "$moving" displayedPageStart 0 "old page stays visible during exit"
+    slide_x=$(field "$moving" pageSlideX)
+    case "$slide_x" in
+        ''|0) printf '%s\n' "$moving" >&2; fail "page slide did not move horizontally" ;;
+        *[!0-9-]*) printf '%s\n' "$moving" >&2; fail "invalid page slide offset" ;;
+    esac
+    anim=$(wait_for_call_text_capture "pageActive=true" 40 animation)
+    expect_field "$anim" pageActive true "page slide reported by animation"
+    wait_for_call_text "pagePhase=enter" 40 pageState
+    entering=$(call pageState)
+    expect_field "$entering" displayedPageStart 6 "new page visible during enter"
+
+    wait_for_call_field_eq pagePhase idle 60 pageState
+    wait_for_call_field_eq pageTransition false 60 pageState
+    wait_for_call_field_eq displayedPageStart 6 60 pageState
+    settled=$(call pageState)
+    expect_field "$settled" pageSlideX 0 "page slide settles at zero"
+    expect_field "$settled" pageStart 6 "settled page start"
+
+    after=$(call stats)
+    expect_field "$after" delegates "$(field "$before" delegates)" \
+        "page transition recreated delegates"
+    expect_field "$after" iconFailures 0 "page transition icon failures"
+    expect_field "$after" core 1 "page transition core instance"
+    expect_field "$after" windows 1 "page transition window instance"
+
+    call hide >/dev/null
+    call pagePrev >/dev/null
+    wait_for_call_field_eq displayedPageStart 0 30 pageState
+    hidden=$(call pageState)
+    expect_field "$hidden" pageTransition false "hidden page animation"
+    expect_field "$hidden" pageStart 0 "hidden page state updated immediately"
+    expect_field "$hidden" displayedPageStart 0 "hidden displayed page updated immediately"
+
+    echo "$moving"
+    echo "$settled"
+    echo "$after"
+    echo "LAUNCHER_UX_TRANSITIONS_OK"
+}
+
+inner_ux_preservation() {
+    ux_prepare 30 3 2
+
+    expect "$(call select 29)" "selected=29" "final page selection"
+    grid=$(call grid)
+    expect_field "$grid" page 24 "initial final page start"
+    expect_field "$grid" pageIndex 4 "initial final page index"
+    expect_field "$grid" pageCount 5 "initial page count"
+
+    yq -i '.content.columns = 5 | .content.rows = 2' "$stage/config.yaml"
+    wait_for_call_text "columns=5" 100 config
+    wait_for_call_field_eq capacity 10 100 grid
+    grid=$(call grid)
+    expect_field "$grid" selected 29 "selection preserved across columns change"
+    expect_field "$grid" page 20 "page start recomputed after columns change"
+    expect_field "$grid" pageIndex 2 "page index recomputed after columns change"
+    expect_field "$grid" pageCount 3 "page count recomputed after columns change"
+    expect_field "$grid" pageTransition false "config change did not animate"
+
+    yq -i '.content.rows = 1' "$stage/config.yaml"
+    wait_for_call_text "rows=1" 100 config
+    wait_for_call_field_eq capacity 5 100 grid
+    grid=$(call grid)
+    expect_field "$grid" selected 29 "selection preserved across rows change"
+    expect_field "$grid" page 25 "page start recomputed after rows change"
+    expect_field "$grid" pageCount 6 "page count recomputed after rows change"
+
+    # Display-name sorting puts Test App 10 at global index 1.
+    expect "$(call select 1)" "selected=1" "catalog change starting selection"
+    before_id=$(field "$(call status)" selectedId)
+    expect "$before_id" "theos-test-010" "starting selection id"
+
+    rm -f "$stage/data/applications/theos-test-010.desktop"
+    wait_for_call_field_eq entries 29 200 grid
+    wait_for_call_field_eq results 29 200 status
+    grid=$(call grid)
+    expect_field "$grid" selected 1 "removed selection clamps to a real result"
+    expect_field "$grid" page 0 "clamped selection stays on a valid page"
+    clamped_id=$(field "$(call status)" selectedId)
+    expect "$clamped_id" "theos-test-011" "clamped selection identity"
+
+    write_single_app "$stage/data/applications" 10
+    wait_for_call_field_eq entries 30 200 grid
+    grid=$(call grid)
+    expect_field "$grid" selected 1 "anchored id restored after catalog change"
+    expect_field "$grid" page 0 "restored selection stays on a valid page"
+    restored_id=$(field "$(call status)" selectedId)
+    expect "$restored_id" "theos-test-010" "restored selection identity"
+
+    rm -f "$stage"/data/applications/*.desktop
+    wait_for_call_field_eq entries 0 200 grid
+    wait_for_call_field_eq results 0 200 status
+    grid=$(call grid)
+    expect_field "$grid" selected 0 "empty catalog selection"
+    expect_field "$grid" page 0 "empty catalog page"
+    expect_field "$grid" pageCount 1 "empty catalog page count"
+    must_contain "$grid" "selectedTile=none" "empty catalog selected a tile"
+    expect "$(call key Down)" "selected=0" "Down is safe with an empty catalog"
+    expect "$(call key Right)" "selected=0" "Right is safe with an empty catalog"
+
+    echo "$grid"
+    echo "LAUNCHER_UX_PRESERVATION_OK"
+}
+
+inner_ux_performance() {
+    ux_prepare 60 5 3
+    sleep 0.4
+    before=$(call stats)
+    max_delegates=15
+
+    # Repeated mixed navigation must reuse the bounded delegate set and must
+    # not create a second core, window, or content instance.
+    i=0
+    while [ "$i" -lt 12 ]; do
+        call key Right >/dev/null
+        call key Down >/dev/null
+        call hover $(( (i * 7) % 60 )) >/dev/null
+        call pageNext >/dev/null
+        i=$((i + 1))
+    done
+    navigated=$(call stats)
+    delegates=$(field "$navigated" delegates)
+    icons=$(field "$navigated" icons)
+    [ "$delegates" -le "$max_delegates" ] \
+        || fail "repeated navigation grew delegates to $delegates"
+    [ "$icons" -le "$max_delegates" ] \
+        || fail "repeated navigation grew icon loads to $icons"
+    expect_field "$navigated" iconFailures 0 "navigation icon failures"
+    expect_field "$navigated" core 1 "navigation core instance"
+    expect_field "$navigated" windows 1 "navigation window instance"
+    expect_field "$navigated" content 1 "navigation content instance"
+
+    # Sample activation latency through the same persistent socket path used
+    # by the established latency check, after the navigation load above.
+    call hide >/dev/null
+    call resetStats >/dev/null
+    direct=$(python3 "$stage/ipc_direct.py" "$qs_pid" \
+        show hide show hide \
+        show probe hide show probe hide show probe hide show probe hide show probe hide)
+    ms1=$(printf '%s\n' "$direct" | awk -F: '$1 == "show" && ++n == 3 { print $2 }')
+    ms2=$(printf '%s\n' "$direct" | awk -F: '$1 == "show" && ++n == 4 { print $2 }')
+    ms3=$(printf '%s\n' "$direct" | awk -F: '$1 == "show" && ++n == 5 { print $2 }')
+    ms4=$(printf '%s\n' "$direct" | awk -F: '$1 == "show" && ++n == 6 { print $2 }')
+    ms5=$(printf '%s\n' "$direct" | awk -F: '$1 == "show" && ++n == 7 { print $2 }')
+    for value in "$ms1" "$ms2" "$ms3" "$ms4" "$ms5"; do
+        case "$value" in
+            ''|*[!0-9]*) printf '%s\n' "$direct" >&2; fail "missing latency sample" ;;
+        esac
+    done
+    i=1
+    while [ "$i" -le 5 ]; do
+        response=$(printf '%s\n' "$direct" | awk -F: -v n="$i" '$1 == "show" && ++c == n + 2 { print $3 }')
+        expect "$response" shown "performance show $i"
+        i=$((i + 1))
+    done
+    median=$(python3 -c 'import statistics,sys; print(int(statistics.median(int(x) for x in sys.argv[1:])))' \
+        "$ms1" "$ms2" "$ms3" "$ms4" "$ms5")
+    if [ "$median" -ge 100 ]; then
+        printf 'samples-ms=%s,%s,%s,%s,%s\n' "$ms1" "$ms2" "$ms3" "$ms4" "$ms5" >&2
+        fail "median activation latency after navigation is ${median} ms"
+    fi
+
+    stats=$(call stats)
+    expect_field "$stats" core 1 "performance core instance"
+    expect_field "$stats" windows 1 "performance window instance"
+    expect_field "$stats" content 1 "performance content instance"
+    expect_field "$stats" activations 7 "performance activation count"
+    expect_field "$stats" catalogInit 0 "performance catalog reinitialization"
+    expect_field "$stats" delegates 0 "performance delegate recreation"
+    expect_field "$stats" icons 0 "performance icon reload"
+    expect_field "$stats" iconFailures 0 "performance icon failures"
+
+    printf 'samples-ms=%s,%s,%s,%s,%s median-ms=%s\n' \
+        "$ms1" "$ms2" "$ms3" "$ms4" "$ms5" "$median"
+    echo "$navigated"
+    echo "$stats"
+    echo "LAUNCHER_UX_PERFORMANCE_OK"
+}
+
+inner_ux_glyphs() {
+    artifacts="$root/docs/evidence/task-20261130-launcher-ux-navigation/criteria/crit-glyph-visual/artifacts"
+    mkdir -p "$artifacts"
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    capture_screen "$artifacts/baseline.png"
+    launch_qs "$stage/config.yaml"
+
+    capture_screen "$artifacts/hidden.png"
+    expect "$(call show)" shown "glyph visual show"
+    wait_for_call_field_min delegates 15 100 grid
+    sleep 0.4
+
+    layout=$(call layout)
+    bottom=$(call bottom)
+    grid=$(call grid)
+    capture_screen "$artifacts/visible.png"
+    {
+        echo "head=$(git -C "$root" rev-parse HEAD)"
+        echo "layout=$layout"
+        echo "bottom=$bottom"
+        echo "grid=$grid"
+        echo "status=$(call status)"
+    } > "$artifacts/runtime.log"
+
+    expect_field "$layout" navActive all "glyph visual active view"
+    assert_layout_health "$layout"
+    expect_field "$bottom" glyphFont FiraCode-Nerd-Font "bottom glyph font"
+
+    python3 - "$artifacts/baseline.png" "$artifacts/hidden.png" "$artifacts/visible.png" \
+        "$bottom" "$layout" <<'PY'
+import subprocess
+import sys
+
+baseline_path, hidden_path, visible_path, bottom, layout = sys.argv[1:6]
+
+
+def value(report, key):
+    if key == "buttons" and "buttons=" in report:
+        return report.split("buttons=", 1)[1]
+    for token in report.split():
+        if token.startswith(key + "="):
+            return token.split("=", 1)[1]
+    return None
+
+
+def rgb(value_text):
+    if not value_text or not value_text.startswith("#") or len(value_text) != 7:
+        raise SystemExit(f"invalid colour: {value_text}")
+    return tuple(int(value_text[i:i + 2], 16) for i in (1, 3, 5))
+
+
+expected = [
+    ("all", "All Applications", "U+F0570"),
+    ("favorites", "Favorites", "U+F04CE"),
+    ("recent", "Recent", "U+F02DA"),
+    ("power", "Power", "U+F0425"),
+]
+buttons_raw = value(bottom, "buttons")
+if not buttons_raw:
+    raise SystemExit("bottom report has no button diagnostics")
+buttons = buttons_raw.split("|")
+if len(buttons) != len(expected):
+    raise SystemExit(f"expected four bottom buttons, got {len(buttons)}")
+if value(bottom, "glyphFont") != "FiraCode-Nerd-Font":
+    raise SystemExit(f"unexpected glyph font: {value(bottom, 'glyphFont')}")
+
+sizes, weights = set(), set()
+for button, (action, label, code) in zip(buttons, expected):
+    # Buttons are comma-separated inside one whitespace-free token.
+    fields = dict(
+        part.split("=", 1) for part in button.strip(",").split(",") if "=" in part
+    )
+    if fields.get("action") != action:
+        raise SystemExit(f"wrong action in {button}")
+    if fields.get("label") != label:
+        raise SystemExit(f"label missing for {action}: {fields.get('label')}")
+    if fields.get("glyph") != code:
+        raise SystemExit(f"wrong glyph for {action}: {fields.get('glyph')}")
+    if fields.get("glyphFont") != "FiraCode-Nerd-Font":
+        raise SystemExit(f"wrong glyph font for {action}: {fields.get('glyphFont')}")
+    if fields.get("glyphReady") != "true":
+        raise SystemExit(f"glyph not ready for {action}")
+    if not fields.get("iconReady") == "true":
+        raise SystemExit(f"glyph diagnostic missing for {action}")
+    sizes.add(fields.get("glyphSize"))
+    weights.add(fields.get("glyphWeight"))
+
+if len(sizes) != 1 or len(weights) != 1:
+    raise SystemExit(f"inconsistent glyph size/weight: {sizes} {weights}")
+
+dimensions = subprocess.check_output(
+    ["magick", "identify", "-format", "%w %h", visible_path], text=True
+).split()
+width, height = int(dimensions[0]), int(dimensions[1])
+
+
+def pixels(path):
+    return subprocess.check_output(["magick", path, "-depth", "8", "rgb:-"])
+
+
+visible_raw = pixels(visible_path)
+hidden_raw = pixels(hidden_path)
+baseline_raw = pixels(baseline_path)
+panel_background = rgb(value(layout, "bg"))
+
+
+def near_background(raw, x, y):
+    index = (y * width + x) * 3
+    r, g, b = raw[index], raw[index + 1], raw[index + 2]
+    return all(abs(channel - base) <= 8 for channel, base in zip((r, g, b), panel_background))
+
+
+rows = [y for y in range(height)
+        if sum(near_background(visible_raw, x, y) for x in range(200, min(width, 1200))) > 700]
+if not rows:
+    raise SystemExit("no launcher panel found in the captured screenshot")
+panel_top, panel_bottom = min(rows), max(rows)
+cols = [x for x in range(width)
+        if sum(near_background(visible_raw, x, y) for y in range(panel_top, panel_bottom + 1)) > 400]
+if not cols:
+    raise SystemExit("no launcher panel columns found")
+panel_left = min(cols)
+
+padding = int(value(layout, "padding"))
+margin = int(value(bottom, "margin"))
+spacing = int(value(bottom, "spacing"))
+button_width = int(value(bottom, "buttonWidth"))
+bottom_top = int(value(layout, "bottomTop"))
+
+signatures = []
+counts = []
+for index, button in enumerate(buttons):
+    fields = dict(part.split("=", 1) for part in button.strip(",").split(",") if "=" in part)
+    text = rgb(fields["textColor"])
+    glyph_x = panel_left + padding + margin + index * (button_width + spacing) + int(fields["glyphX"])
+    glyph_y = panel_top + bottom_top + int(fields["glyphY"])
+    glyph_width = int(fields["glyphWidth"])
+    glyph_height = int(fields["glyphHeight"])
+    ink = set()
+    for y in range(glyph_y, min(height, glyph_y + glyph_height)):
+        for x in range(glyph_x, min(width, glyph_x + glyph_width)):
+            offset = (y * width + x) * 3
+            sample = (visible_raw[offset], visible_raw[offset + 1], visible_raw[offset + 2])
+            # Antialiased Nerd Font outlines, especially the thin power
+            # glyph, spread colour across many intermediate values.
+            if sum(abs(sample[channel] - text[channel]) for channel in range(3)) <= 120:
+                ink.add((x - glyph_x, y - glyph_y))
+    if len(ink) < 10:
+        raise SystemExit(f"{fields['action']} glyph rendered only {len(ink)} pixels")
+    signatures.append(frozenset(ink))
+    counts.append(len(ink))
+
+if len(set(signatures)) < 3:
+    raise SystemExit("bottom glyphs are not visually distinct")
+
+# Desktop chrome outside the launcher may animate independently. Assert only
+# that the hidden launcher leaves its own bottom navigation region unchanged.
+nav_left = panel_left
+nav_right = min(width, panel_left + padding + margin * 2 + 4 * button_width + 3 * spacing)
+nav_top = panel_top + bottom_top
+nav_bottom = min(height, nav_top + int(value(bottom, "buttonHeight")))
+hidden_changed = 0
+for y in range(nav_top, nav_bottom):
+    for x in range(nav_left, nav_right):
+        offset = (y * width + x) * 3
+        if sum(abs(hidden_raw[offset + c] - baseline_raw[offset + c]) for c in range(3)) > 6:
+            hidden_changed += 1
+if hidden_changed > 10:
+    raise SystemExit(f"hidden launcher changed its nav region: {hidden_changed} pixels")
+
+print(f"font=FiraCode-Nerd-Font codes={','.join(code for _, _, code in expected)} "
+      f"ink={','.join(str(count) for count in counts)} distinct={len(set(signatures))} "
+      f"hidden={hidden_changed} size={next(iter(sizes))} weight={next(iter(weights))}")
+PY
+
+    echo "$bottom"
+    echo "LAUNCHER_UX_GLYPHS_OK"
+}
+
+inner_ux_warnings() {
+    ux_prepare 30 3 2
+
+    call select 0 >/dev/null
+    call key Right >/dev/null
+    call key Down >/dev/null
+    call hover 9 >/dev/null
+    call pagePrev >/dev/null
+    call pageNext >/dev/null
+    call setAnimationDuration 400 >/dev/null
+    call key PageDown >/dev/null
+    call key PageUp >/dev/null
+    call query theos-test-02 >/dev/null
+    sleep 0.3
+    call query '' >/dev/null
+    sleep 0.3
+
+    log=$(cat "$stage/qs.log")
+    for token in 'Warning' 'TypeError' 'ReferenceError' 'is not a function' \
+        'Cannot read' 'Unknown' 'failed to load' 'QML'; do
+        must_not_contain "$log" "$token" "QML diagnostic '$token'"
+    done
+    must_contain "$(cat "$stage/qs.log")" "LAUNCHER_CORE_READY" \
+        "launcher did not report core readiness"
+
+    echo "launcher-log-lines=$(wc -l < "$stage/qs.log")"
+    echo "LAUNCHER_UX_WARNINGS_OK"
+}
+
 run_private_bus() {
     inner_mode=$1
     selected_stage=$(mktemp -d "${TMPDIR:-/tmp}/theos-launcher-$inner_mode.XXXXXX")
@@ -3483,7 +4081,14 @@ case "$mode" in
     phase8-manual) run_private_bus inner_phase8_manual ;;
     phase8-sessiond) run_private_bus inner_phase8_sessiond ;;
     phase8-invalid) run_private_bus inner_phase8_invalid ;;
-    inner_core|inner_visibility|inner_latency|inner_idle|inner_catalog|inner_interaction|inner_manual|inner_sessiond|inner_mode|inner_views|inner_failure|inner_layout|inner_visual_config|inner_visual_sessiond|inner_visual|inner_search|inner_search_config|inner_search_sessiond|inner_search_visual|inner_grid|inner_grid_lazy|inner_grid_visual|inner_layout_rows|inner_layout_metrics|inner_layout_bounds|inner_layout_lazy|inner_layout_visual|inner_bottom_nav|inner_bottom_nav_power|inner_bottom_nav_visual|inner_keyboard_axis|inner_keyboard_escape|inner_keyboard_wheel|inner_animation_results|inner_animation_exit|inner_visual_language|inner_phase8_manual|inner_phase8_sessiond|inner_phase8_invalid)
+    ux-keyboard) run_private_bus inner_ux_keyboard ;;
+    ux-pointer) run_private_bus inner_ux_pointer ;;
+    ux-transitions) run_private_bus inner_ux_transitions ;;
+    ux-preservation) run_private_bus inner_ux_preservation ;;
+    ux-glyphs) run_private_bus inner_ux_glyphs ;;
+    ux-performance) run_private_bus inner_ux_performance ;;
+    ux-warnings) run_private_bus inner_ux_warnings ;;
+    inner_core|inner_visibility|inner_latency|inner_idle|inner_catalog|inner_interaction|inner_manual|inner_sessiond|inner_mode|inner_views|inner_failure|inner_layout|inner_visual_config|inner_visual_sessiond|inner_visual|inner_search|inner_search_config|inner_search_sessiond|inner_search_visual|inner_grid|inner_grid_lazy|inner_grid_visual|inner_layout_rows|inner_layout_metrics|inner_layout_bounds|inner_layout_lazy|inner_layout_visual|inner_bottom_nav|inner_bottom_nav_power|inner_bottom_nav_visual|inner_keyboard_axis|inner_keyboard_escape|inner_keyboard_wheel|inner_animation_results|inner_animation_exit|inner_visual_language|inner_phase8_manual|inner_phase8_sessiond|inner_phase8_invalid|inner_ux_keyboard|inner_ux_pointer|inner_ux_transitions|inner_ux_preservation|inner_ux_glyphs|inner_ux_performance|inner_ux_warnings)
         [ -n "$stage" ] || fail "internal mode requires a stage directory"
         trap cleanup_inner EXIT HUP INT TERM
         "$mode"

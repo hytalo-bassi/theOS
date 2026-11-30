@@ -1,0 +1,82 @@
+task:
+  id: task-20261130-launcher-redesign-phase8
+  description: "Make all relevant launcher visual properties configurable through config.launcher.* and the manual config.yaml visual block, with immediate hot reload and no launcher restart"
+  source_paths:
+    - shell/launcher/services/Config.qml
+    - shell/launcher/services/Controller.qml
+    - shell/launcher/services/Catalog.qml
+    - shell/launcher/services/SessionConfig.qml
+    - shell/launcher/shell.qml
+    - shell/launcher/config.yaml
+    - shell/launcher/components/LauncherView.qml
+    - shell/launcher/components/SearchField.qml
+    - shell/launcher/components/LauncherGrid.qml
+    - shell/launcher/components/AppDelegate.qml
+    - shell/launcher/components/NavButton.qml
+    - shell/launcher/components/BottomBar.qml
+    - shell/launcher/views/FavoritesView.qml
+    - shell/launcher/views/RecentView.qml
+    - shell/launcher/views/PowerView.qml
+    - sessiond/schemas/config.launcher.json
+    - scripts/agent/check-launcher.sh
+    - scripts/agent/check-launcher-redesign-phase7.sh
+    - scripts/agent/check-launcher-redesign-phase8.sh
+    - README.md
+    - docs/architecture.md
+    - docs/design/launcher-redesign/phase8-config.md
+    - docs/verification/tasks/task-20261130-launcher-redesign-phase8.yaml
+  criteria:
+    - id: crit-config-contract
+      description: "Visual keys are bounded and identical in the canonical schema, manual config, QML defaults, sessiond bridge, diagnostics, and documentation"
+      expected_outcome: "Static contract confirms every visual key has one canonical name, one manual kebab-case path, matching defaults and ranges, sessiond mapping and validation, and documentation"
+      verification_method: "sh scripts/agent/check-launcher-redesign-phase8.sh contract"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: PHASE8_CONTRACT_OK
+
+    - id: crit-manual-reload
+      description: "Manual visual config values drive rendered components and reload without launcher restart"
+      expected_outcome: "Custom visual values appear in config, search, tile, navigation, layout, power, and animation reports; changing the file updates all of them while core/content/window/catalog/delegate/icon/search counters stay unchanged"
+      verification_method: "sh scripts/agent/check-launcher.sh phase8-manual"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_PHASE8_MANUAL_OK
+
+    - id: crit-sessiond-reload
+      description: "Canonical config.launcher visual values drive the same components and hot-reload without launcher restart"
+      expected_outcome: "theosctl set updates all visual token groups, Config reports sessiond-connected, no local decoy value leaks, and lifecycle counters remain unchanged"
+      verification_method: "sh scripts/agent/check-launcher.sh phase8-sessiond"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_PHASE8_SESSIOND_OK
+
+    - id: crit-invalid-values
+      description: "Out-of-range visual values fall back or are rejected without resetting the launcher state"
+      expected_outcome: "Invalid manual values resolve to built-in defaults; invalid canonical writes are rejected by sessiond and leave the previous valid state active, with visible state, query, view, and lifecycle counters unchanged"
+      verification_method: "sh scripts/agent/check-launcher.sh phase8-invalid"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: LAUNCHER_PHASE8_INVALID_OK
+
+    - id: crit-regression
+      description: "Topbar, Phase 7, Phase 6 animations, and the full launcher regression remain passing"
+      expected_outcome: "The topbar module-style task, Phase 7, Phase 6.c, and the 14-criterion launcher task derive VERIFIED COMPLETE after the visual configuration change"
+      verification_method: "sh -c 'make verify-task TASK_ID=task-20261128-topbar-module-style && make verify-task TASK_ID=task-20261130-launcher-redesign-phase7 && make verify-task TASK_ID=task-20261130-launcher-redesign-phase6c && make verify-task TASK_ID=task-20261129-launcher'"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: VERIFIED COMPLETE

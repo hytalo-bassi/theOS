@@ -127,15 +127,28 @@ No hidden animation timer, catalog
 scan, search, delegate creation, or icon decode runs between activations, and
 blur is an optional `Loader` that is off the default path.
 
-Keyboard directions are now axis-specific. `Controller.moveHorizontal()` clamps
-inside a row; `Controller.moveVertical()` moves by `Config.effectiveColumns`;
-and `Controller.wheel()` maps vertical wheel deltas to rows and Shift/horizontal
-deltas to columns. `SearchField` publishes `TextInput.activeFocus` as
-`Controller.searchFocused`, so `Escape` can clear and blur a focused query before
-it exits the launcher. `LauncherGrid.ensureVisible()` pages by whole viewport;
-`gridReport()` exposes `page=` and `firstIndex=` to prove a boundary crossing
-starts with the first unseen entry. The bounded delegate count never changes
-during paging.
+Keyboard directions now follow one derived spatial model. `Controller.selected`
+is the single authoritative index, and page state is derived from it and the
+grid-reported `pageCapacity`. `Controller.moveHorizontal()` follows row-major
+order across rows and page boundaries; `Controller.moveVertical()` moves by
+`Config.effectiveColumns` only inside the current page; `movePage()` handles
+explicit horizontal paging; and `Controller.wheel()` maps vertical deltas to
+page-local rows and Shift/horizontal deltas to row-major movement. Pointer hover
+and clicks call the same `Controller.select()` path, with `selectionSource`
+used only for visual emphasis. `SearchField` publishes `TextInput.activeFocus`
+as `Controller.searchFocused`, so `Escape` can clear and blur a focused query
+before it exits the launcher. `gridReport()` and `pageReport()` expose `page=`,
+`pageStart=`, `displayedPageStart=`, `pagePhase=`, and `firstIndex=` to prove a
+boundary crossing starts with the first unseen entry. The bounded delegate count
+never changes during paging.
+
+Page feedback is horizontal-only. `pageNavigated(direction)` is emitted only by
+derived page changes from horizontal movement or explicit page controls, never
+by vertical movement. `LauncherGrid` owns `displayedPageStart` as visual state:
+on a visible page change the resident slots slide out to one side, then the new
+slice enters from the opposite side, and only then does the owned mirror update.
+While hidden, or during capacity/filter changes, the derived page is applied
+immediately without animation. No delegate or icon is recreated by the slide.
 
 Animations are deliberately finite. `LauncherView.resultsAnimation` and each
 `AppDelegate.appearAnimation` are one-shot fades triggered only by result or
@@ -193,14 +206,16 @@ and bottom navigation. Two dividers keep those areas visually distinct without
 adding extra surfaces.
 
 `BottomBar.qml` renders the configured bottom actions through `NavButton.qml`, a
-narrow extraction of the topbar's spaced-slot, subtle-active-surface, and
-icon-fallback patterns. The topbar has no directly importable `IconButton` or
-`RoundedButton`, and Quickshell component imports are config-root relative, so
-the launcher keeps its own small tile instead of duplicating the full topbar
-style system. All colours, type, radius, spacing, and margins come from the
-launcher `Config` singleton. `Controller.setView()` remains the single view
-switch path. Power is only one possible action: its loader and action list stay
-in `PowerView.qml` and are not consulted by the application grid.
+narrow extraction of the topbar's spaced-slot and subtle-active-surface patterns.
+`NerdGlyph.qml` renders the four direct `FiraCode Nerd Font` code points
+`U+F0570`, `U+F04CE`, `U+F02DA`, and `U+F0425`; theme-icon lookup remains only
+in application catalog delegates. The topbar has no directly importable
+`IconButton` or `RoundedButton`, and Quickshell component imports are config-root
+relative, so the launcher keeps its own small tile instead of duplicating the
+full topbar style system. All colours, type, radius, spacing, and margins come
+from the launcher `Config` singleton. `Controller.setView()` remains the single
+view switch path. Power is only one possible action: its loader and action list
+stay in `PowerView.qml` and are not consulted by the application grid.
 
 Phase 7 adds a derived token layer to the launcher `Config` singleton. Font
 family/size and foreground mirror the topbar defaults; radii, spacing, divider,

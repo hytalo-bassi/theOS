@@ -1,0 +1,55 @@
+task:
+  id: task-20261129-launcher-redesign-phase1
+  description: "Inspect the existing launcher, its reusable topbar/design-system components, and the live visual baseline before any redesign changes"
+  source_paths:
+    - docs/design/launcher-redesign/phase1-inspection.md
+    - docs/design/launcher-redesign/baseline/hidden.png
+    - docs/design/launcher-redesign/baseline/visible.png
+    - docs/design/launcher-redesign/baseline/runtime.log
+    - scripts/agent/check-launcher-redesign-phase1.sh
+    - docs/verification/tasks/task-20261129-launcher-redesign-phase1.yaml
+  criteria:
+    - id: crit-inspection-report
+      description: "The Phase 1 report documents the launcher root/window, search field, grid/delegates, bottom navigation, favorites/recent/power views, configuration, topbar, and design language"
+      expected_outcome: "A report exists with a section for every requested area and exact source paths for each inspected component"
+      verification_method: "sh scripts/agent/check-launcher-redesign-phase1.sh report"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: PHASE1_REPORT_OK
+
+    - id: crit-reuse-map
+      description: "Concrete reuse decisions identify existing topbar components and the constraints that prevent regression"
+      expected_outcome: "The report names StyledText, Tooltip, Icons, the historical IconItem, Section, and the launcher-specific lifecycle constraints with exact paths"
+      verification_method: "sh scripts/agent/check-launcher-redesign-phase1.sh reuse"
+      evidence_type: config
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: PHASE1_REUSE_MAP_OK
+
+    - id: crit-source-immutable
+      description: "Phase 1 changed no launcher or topbar application source"
+      expected_outcome: "git reports no tracked or untracked changes under shell/launcher and shell/topbar relative to HEAD"
+      verification_method: "sh scripts/agent/check-launcher-redesign-phase1.sh source-immutable"
+      evidence_type: runtime
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+      expected_output: PHASE1_SOURCE_IMMUTABLE_OK
+
+    - id: crit-visual-baseline
+      description: "A real native-Wayland visual baseline was captured with launcher hidden and visible states"
+      expected_outcome: "Two valid 1366x768 PNG artifacts from Niri, a runtime diagnostics log with hidden/visible layer and probe state, and a measured pixel difference above 10000"
+      verification_method: "sh scripts/agent/check-launcher-redesign-phase1.sh visual-baseline"
+      evidence_type: visual
+      mandatory: true
+      required_evidence:
+        - exit_status
+        - command_output
+        - artifact
+      expected_output: PHASE1_VISUAL_BASELINE_OK

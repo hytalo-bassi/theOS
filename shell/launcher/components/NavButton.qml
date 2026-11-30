@@ -1,19 +1,19 @@
 import QtQuick
-import Quickshell
 import qs.services
 
 // Reusable navigation tile for the launcher bottom bar.
 //
-// This is the small, genuinely shared part of the old inline bottom buttons:
-// icon resolution with a semantic fallback, a rounded subtle surface, and one
-// explicit click path. It uses launcher design tokens rather than a private
-// palette so a configuration change reaches every navigation button at once.
+// The icon is a direct FiraCode Nerd Font glyph rather than a theme-icon path.
+// The rounded subtle surface, shared design tokens, label, and one explicit
+// click path remain the common part used by every bottom action.
 Item {
     id: root
 
     required property string action
     property string label: root.action
+    // Semantic name kept for diagnostics; the rendered glyph is `glyph`.
     property string iconName: ""
+    property string glyph: ""
     property bool active: false
 
     readonly property bool hovered: mouse.containsMouse
@@ -26,6 +26,7 @@ Item {
     readonly property real surfaceOpacity: root.active ? Config.selectedOpacity
         : (root.hovered ? Config.hoverOpacity : Config.idleOpacity)
     readonly property string textColor: root.active ? Config.accentColor : Config.foregroundColor
+    readonly property string glyphFont: icon.fontFamily
 
     signal clicked()
 
@@ -35,7 +36,16 @@ Item {
         return "action=" + root.action
             + ",label=" + root.label
             + ",icon=" + root.iconName
-            + ",iconReady=" + (icon.status === Image.Ready)
+            + ",iconReady=" + icon.glyphReady
+            + ",glyph=" + icon.codePoint()
+            + ",glyphFont=" + icon.fontFamily.replace(/ /g, "-")
+            + ",glyphSize=" + icon.pixelSize
+            + ",glyphWeight=" + icon.fontWeight
+            + ",glyphReady=" + icon.glyphReady
+            + ",glyphX=" + Math.round(icon.mapToItem(root, 0, 0).x)
+            + ",glyphY=" + Math.round(icon.mapToItem(root, 0, 0).y)
+            + ",glyphWidth=" + Math.round(icon.width)
+            + ",glyphHeight=" + Math.round(icon.height)
             + ",active=" + root.active
             + ",hovered=" + root.hovered
             + ",surface=" + root.surfaceColor
@@ -61,29 +71,13 @@ Item {
         anchors.centerIn: parent
         spacing: Config.navIconGap
 
-        Item {
+        NerdGlyph {
+            id: icon
             width: root.iconSize
             height: root.iconSize
-
-            Image {
-                id: icon
-                anchors.fill: parent
-                asynchronous: true
-                cache: true
-                fillMode: Image.PreserveAspectFit
-                source: root.iconName ? Quickshell.iconPath(root.iconName) : ""
-                visible: status === Image.Ready
-            }
-
-            Text {
-                anchors.centerIn: parent
-                visible: !icon.visible
-                text: root.label.slice(0, 1).toUpperCase()
-                color: root.textColor
-                font.family: Config.fontFamily
-                font.pixelSize: Math.max(12, Math.round(root.iconSize * 0.8))
-                font.bold: true
-            }
+            glyph: root.glyph
+            pixelSize: root.iconSize
+            color: root.textColor
         }
 
         Text {
