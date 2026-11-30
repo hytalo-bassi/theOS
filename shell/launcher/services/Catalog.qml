@@ -115,7 +115,7 @@ Singleton {
     // DesktopEntries singleton (and its filesystem scan) is not touched while
     // the launcher is resident but hidden.
     Connections {
-        target: root.initialized ? DesktopEntries : null
+        target: root.initialized && !Controller.catalogWatchFrozen ? DesktopEntries : null
         function onApplicationsChanged() { root.refresh(); }
     }
 }

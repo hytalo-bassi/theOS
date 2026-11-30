@@ -114,6 +114,28 @@ wait_for_call_text() {
     done
 }
 
+# Same as wait_for_call_text but returns the matching output, avoiding a race
+# where a short animation ends between the wait and a second IPC call.
+wait_for_call_text_capture() {
+    needle=$1
+    limit=${2:-80}
+    shift 2
+    i=0
+    while :; do
+        if call "$@" > "$stage/wait.out" 2>&1 && grep -Fq "$needle" "$stage/wait.out"; then
+            cat "$stage/wait.out"
+            return 0
+        fi
+        i=$((i + 1))
+        if [ "$i" -gt "$limit" ]; then
+            echo "--- last IPC output" >&2
+            cat "$stage/wait.out" >&2
+            fail "timed out waiting for '$needle' from launcher $*"
+        fi
+        sleep 0.1
+    done
+}
+
 wait_for_call_field_min() {
     name=$1
     minimum=$2
@@ -135,6 +157,27 @@ wait_for_call_field_min() {
         if [ "$i" -gt "$limit" ]; then
             printf '%s\n' "$output" >&2
             fail "timed out waiting for $name >= $minimum from launcher $*"
+        fi
+        sleep 0.1
+    done
+}
+
+wait_for_call_field_eq() {
+    name=$1
+    expected=$2
+    limit=${3:-80}
+    shift 3
+    i=0
+    while :; do
+        output=$(call "$@" 2>/dev/null || true)
+        value=$(field "$output" "$name")
+        if [ "$value" = "$expected" ]; then
+            return 0
+        fi
+        i=$((i + 1))
+        if [ "$i" -gt "$limit" ]; then
+            printf '%s\n' "$output" >&2
+            fail "timed out waiting for $name=$expected from launcher $*"
         fi
         sleep 0.1
     done
@@ -303,6 +346,769 @@ config:
 EOF
 }
 
+write_visual_config() {
+    target=$1
+    width=${2:-760}
+    height=${3:-540}
+    top=${4:-96}
+    opacity=${5:-0.92}
+    border=${6:-1}
+    padding=${7:-20}
+    mkdir -p "$(dirname "$target")"
+    cat > "$target" <<EOF
+configuration:
+  source: manual
+appearance:
+  accent-color: "#7fc8ff"
+  foreground-color: "#cccccc"
+  background-color: "#181b22"
+  corner-radius: 20
+  border-color: "#2f3642"
+  border-width: $border
+  panel-padding: $padding
+  icon-size: 44
+  font-size: 13
+background:
+  blur: false
+  opacity: $opacity
+window:
+  width: $width
+  height: $height
+  top-margin: $top
+content:
+  columns: 5
+  max-results: 60
+  views: [all, favorites, recent, power]
+  bottom-actions: [all, favorites, recent, power]
+features:
+  power: true
+  power-actions: [lock, logout, suspend, reboot, shutdown]
+EOF
+}
+
+write_phase8_config() {
+    target=$1
+    variant=${2:-initial}
+    write_visual_config "$target"
+    if [ "$variant" = "initial" ]; then
+        cat >> "$target" <<'EOF'
+visual:
+  animation-duration: 220
+  results-fade-from: 0.42
+  tile-fade-from: 0.3
+  tile-selected-opacity: 0.11
+  input-surface-opacity: 0.83
+  muted-opacity: 0.44
+  subtle-opacity: 0.51
+  idle-opacity: 0.04
+  hover-opacity: 0.09
+  selected-opacity: 0.15
+  focus-ring-opacity: 0.27
+  glyph-idle-opacity: 0.62
+  inactive-glyph-opacity: 0.75
+  divider-opacity: 0.48
+  focus-bar-opacity: 0.66
+  blur-strength: 0.25
+  tile-idle-surface: "#11223344"
+  tile-hover-surface: "#55667788"
+  tile-idle-border: "#99aabbcc"
+  power-surface: "#10203040"
+  focus-border-width: 2
+  focus-bar-width: 30
+  focus-bar-height: 3
+  name-gap: 10
+  section-gap: 12
+  section-spacing: 14
+  grid-heading-gap: 8
+  nav-area-height: 44
+  result-label-width: 110
+  nav-icon-gap: 9
+  search-glyph-size: 22
+  search-text-gap: 12
+  search-font-offset: 4
+  heading-font-offset: 2
+  nav-icon-offset: 4
+  blur-max: 16
+  power-item-height: 44
+  power-item-radius: 10
+  power-item-gap: 10
+  power-item-inset: 40
+  power-item-padding: 16
+EOF
+    else
+        cat >> "$target" <<'EOF'
+visual:
+  animation-duration: 260
+  results-fade-from: 0.46
+  tile-fade-from: 0.34
+  tile-selected-opacity: 0.19
+  input-surface-opacity: 0.87
+  muted-opacity: 0.49
+  subtle-opacity: 0.56
+  idle-opacity: 0.07
+  hover-opacity: 0.14
+  selected-opacity: 0.24
+  focus-ring-opacity: 0.34
+  glyph-idle-opacity: 0.68
+  inactive-glyph-opacity: 0.81
+  divider-opacity: 0.61
+  focus-bar-opacity: 0.73
+  blur-strength: 0.41
+  tile-idle-surface: "#22334455"
+  tile-hover-surface: "#66778899"
+  tile-idle-border: "#aabbccdd"
+  power-surface: "#20304050"
+  focus-border-width: 3
+  focus-bar-width: 34
+  focus-bar-height: 4
+  name-gap: 12
+  section-gap: 14
+  section-spacing: 16
+  grid-heading-gap: 10
+  nav-area-height: 48
+  result-label-width: 120
+  nav-icon-gap: 11
+  search-glyph-size: 24
+  search-text-gap: 14
+  search-font-offset: 5
+  heading-font-offset: 3
+  nav-icon-offset: 5
+  blur-max: 20
+  power-item-height: 48
+  power-item-radius: 12
+  power-item-gap: 12
+  power-item-inset: 44
+  power-item-padding: 18
+EOF
+    fi
+}
+
+write_phase8_sessiond_fixture() {
+    target=$1
+    write_visual_sessiond_fixture "$target"
+    yq -i '.config.launcher.animation_duration = 220
+        | .config.launcher.results_fade_from = 0.42
+        | .config.launcher.tile_fade_from = 0.3
+        | .config.launcher.tile_selected_opacity = 0.11
+        | .config.launcher.input_surface_opacity = 0.83
+        | .config.launcher.muted_opacity = 0.44
+        | .config.launcher.subtle_opacity = 0.51
+        | .config.launcher.idle_opacity = 0.04
+        | .config.launcher.hover_opacity = 0.09
+        | .config.launcher.selected_opacity = 0.15
+        | .config.launcher.focus_ring_opacity = 0.27
+        | .config.launcher.glyph_idle_opacity = 0.62
+        | .config.launcher.inactive_glyph_opacity = 0.75
+        | .config.launcher.divider_opacity = 0.48
+        | .config.launcher.focus_bar_opacity = 0.66
+        | .config.launcher.blur_strength = 0.25
+        | .config.launcher.tile_idle_surface = "#11223344"
+        | .config.launcher.tile_hover_surface = "#55667788"
+        | .config.launcher.tile_idle_border = "#99aabbcc"
+        | .config.launcher.power_surface = "#10203040"
+        | .config.launcher.focus_border_width = 2
+        | .config.launcher.focus_bar_width = 30
+        | .config.launcher.focus_bar_height = 3
+        | .config.launcher.name_gap = 10
+        | .config.launcher.section_gap = 12
+        | .config.launcher.section_spacing = 14
+        | .config.launcher.grid_heading_gap = 8
+        | .config.launcher.nav_area_height = 44
+        | .config.launcher.result_label_width = 110
+        | .config.launcher.nav_icon_gap = 9
+        | .config.launcher.search_glyph_size = 22
+        | .config.launcher.search_text_gap = 12
+        | .config.launcher.search_font_offset = 4
+        | .config.launcher.heading_font_offset = 2
+        | .config.launcher.nav_icon_offset = 4
+        | .config.launcher.blur_max = 16
+        | .config.launcher.power_item_height = 44
+        | .config.launcher.power_item_radius = 10
+        | .config.launcher.power_item_gap = 10
+        | .config.launcher.power_item_inset = 40
+        | .config.launcher.power_item_padding = 16' "$target"
+}
+
+start_phase8_sessiond() {
+    bindir=$(find_bindir)
+    export PATH="$bindir:$PATH"
+    write_phase8_sessiond_fixture "$stage/config/theos/config.yaml"
+    mkdir -p "$stage/state/theos"
+    XDG_CONFIG_HOME="$stage/config" XDG_STATE_HOME="$stage/state" \
+        "$bindir/theos-sessiond" --system-schema-dir "$root/sessiond/schemas" \
+        > "$stage/daemon.log" 2>&1 &
+    daemon_pid=$!
+    i=0
+    while ! busctl --user status org.theos.Session1 >/dev/null 2>&1; do
+        i=$((i + 1))
+        if [ "$i" -gt 100 ]; then
+            cat "$stage/daemon.log" >&2
+            fail "phase 8 sessiond did not own org.theos.Session1"
+        fi
+        sleep 0.1
+    done
+}
+
+phase8_changed_writes() {
+    while IFS='|' read -r key type value; do
+        [ -n "$key" ] || continue
+        theosctl set "config.launcher.$key" "$type:$value" --wait-durable \
+            > "$stage/phase8-set.log" 2>&1 || {
+                cat "$stage/phase8-set.log" >&2
+                fail "failed to set config.launcher.$key"
+            }
+    done <<'EOF'
+animation_duration|int|260
+results_fade_from|float|0.46
+tile_fade_from|float|0.34
+tile_selected_opacity|float|0.19
+input_surface_opacity|float|0.87
+muted_opacity|float|0.49
+subtle_opacity|float|0.56
+idle_opacity|float|0.07
+hover_opacity|float|0.14
+selected_opacity|float|0.24
+focus_ring_opacity|float|0.34
+glyph_idle_opacity|float|0.68
+inactive_glyph_opacity|float|0.81
+divider_opacity|float|0.61
+focus_bar_opacity|float|0.73
+blur_strength|float|0.41
+tile_idle_surface|string|#22334455
+tile_hover_surface|string|#66778899
+tile_idle_border|string|#aabbccdd
+power_surface|string|#20304050
+focus_border_width|int|3
+focus_bar_width|int|34
+focus_bar_height|int|4
+name_gap|int|12
+section_gap|int|14
+section_spacing|int|16
+grid_heading_gap|int|10
+nav_area_height|int|48
+result_label_width|int|120
+nav_icon_gap|int|11
+search_glyph_size|int|24
+search_text_gap|int|14
+search_font_offset|int|5
+heading_font_offset|int|3
+nav_icon_offset|int|5
+blur_max|int|20
+power_item_height|int|48
+power_item_radius|int|12
+power_item_gap|int|12
+power_item_inset|int|44
+power_item_padding|int|18
+EOF
+}
+
+phase8_expected_config() {
+    if [ "$1" = initial ]; then
+        cat <<'EOF'
+animation|220
+resultsFadeFrom|0.42
+tileFadeFrom|0.3
+tileSelectedOpacity|0.11
+inputSurfaceOpacity|0.83
+mutedOpacity|0.44
+subtleOpacity|0.51
+idleOpacity|0.04
+hoverOpacity|0.09
+selectedOpacity|0.15
+focusRingOpacity|0.27
+glyphIdleOpacity|0.62
+inactiveGlyphOpacity|0.75
+dividerOpacity|0.48
+focusBarOpacity|0.66
+blurStrength|0.25
+blurMax|16
+focusBorderWidth|2
+focusBarWidth|30
+focusBarHeight|3
+nameGap|10
+sectionGap|12
+sectionSpacing|14
+gridHeadingGap|8
+navAreaHeight|44
+resultLabelWidth|110
+navIconGap|9
+searchGlyphSize|22
+searchTextGap|12
+searchFontOffset|4
+headingFontOffset|2
+navIconOffset|4
+powerItemHeight|44
+powerItemRadius|10
+powerItemGap|10
+powerItemInset|40
+powerItemPadding|16
+tileIdle|#11223344
+tileHover|#55667788
+tileIdleBorder|#99aabbcc
+powerSurface|#10203040
+EOF
+    elif [ "$1" = changed ]; then
+        cat <<'EOF'
+animation|260
+resultsFadeFrom|0.46
+tileFadeFrom|0.34
+tileSelectedOpacity|0.19
+inputSurfaceOpacity|0.87
+mutedOpacity|0.49
+subtleOpacity|0.56
+idleOpacity|0.07
+hoverOpacity|0.14
+selectedOpacity|0.24
+focusRingOpacity|0.34
+glyphIdleOpacity|0.68
+inactiveGlyphOpacity|0.81
+dividerOpacity|0.61
+focusBarOpacity|0.73
+blurStrength|0.41
+blurMax|20
+focusBorderWidth|3
+focusBarWidth|34
+focusBarHeight|4
+nameGap|12
+sectionGap|14
+sectionSpacing|16
+gridHeadingGap|10
+navAreaHeight|48
+resultLabelWidth|120
+navIconGap|11
+searchGlyphSize|24
+searchTextGap|14
+searchFontOffset|5
+headingFontOffset|3
+navIconOffset|5
+powerItemHeight|48
+powerItemRadius|12
+powerItemGap|12
+powerItemInset|44
+powerItemPadding|18
+tileIdle|#22334455
+tileHover|#66778899
+tileIdleBorder|#aabbccdd
+powerSurface|#20304050
+EOF
+    elif [ "$1" = invalid ]; then
+        cat <<'EOF'
+animation|180
+resultsFadeFrom|0.42
+tileFadeFrom|0.3
+tileSelectedOpacity|0.11
+inputSurfaceOpacity|0.83
+mutedOpacity|0.44
+subtleOpacity|0.51
+idleOpacity|0.06
+hoverOpacity|0.09
+selectedOpacity|0.15
+focusRingOpacity|0.27
+glyphIdleOpacity|0.62
+inactiveGlyphOpacity|0.75
+dividerOpacity|0.48
+focusBarOpacity|0.66
+blurStrength|0.25
+blurMax|16
+focusBorderWidth|2
+focusBarWidth|30
+focusBarHeight|3
+nameGap|10
+sectionGap|12
+sectionSpacing|14
+gridHeadingGap|8
+navAreaHeight|40
+resultLabelWidth|110
+navIconGap|9
+searchGlyphSize|22
+searchTextGap|12
+searchFontOffset|4
+headingFontOffset|2
+navIconOffset|4
+powerItemHeight|44
+powerItemRadius|10
+powerItemGap|10
+powerItemInset|40
+powerItemPadding|16
+tileIdle|#61262b36
+tileHover|#55667788
+tileIdleBorder|#99aabbcc
+powerSurface|#10203040
+EOF
+    elif [ "$1" = defaults ]; then
+        cat <<'EOF'
+animation|180
+resultsFadeFrom|0.55
+tileFadeFrom|0.35
+tileSelectedOpacity|0.14
+inputSurfaceOpacity|0.92
+mutedOpacity|0.55
+subtleOpacity|0.6
+idleOpacity|0.06
+hoverOpacity|0.12
+selectedOpacity|0.18
+focusRingOpacity|0.3
+glyphIdleOpacity|0.7
+inactiveGlyphOpacity|0.88
+dividerOpacity|0.55
+focusBarOpacity|0.7
+blurStrength|0.35
+blurMax|12
+focusBorderWidth|1
+focusBarWidth|24
+focusBarHeight|2
+nameGap|8
+sectionGap|8
+sectionSpacing|10
+gridHeadingGap|6
+navAreaHeight|40
+resultLabelWidth|96
+navIconGap|6
+searchGlyphSize|18
+searchTextGap|10
+searchFontOffset|3
+headingFontOffset|1
+navIconOffset|3
+powerItemHeight|38
+powerItemRadius|8
+powerItemGap|8
+powerItemInset|36
+powerItemPadding|14
+tileIdle|#61262b36
+tileHover|#8c3d424f
+tileIdleBorder|#1fffffff
+powerSurface|#bf33363d
+EOF
+    else
+        fail "unknown phase 8 expected config variant: $1"
+    fi
+}
+
+phase8_check_config() {
+    report=$1
+    variant=$2
+    phase8_expected_config "$variant" > "$stage/phase8-expected-config"
+    while IFS='|' read -r key value; do
+        [ -n "$key" ] || continue
+        expect_field "$report" "$key" "$value" "config field $key"
+    done < "$stage/phase8-expected-config"
+}
+
+phase8_check_widgets() {
+    variant=$1
+    cfg=$(call config)
+    search=$(call search)
+    grid=$(call grid)
+    bottom=$(call bottom)
+    power=$(call power)
+    animation=$(call animation)
+    layout=$(call layout)
+
+    phase8_check_config "$cfg" "$variant"
+
+    if [ "$variant" = initial ]; then
+        search_surface=0.83
+        search_border=2
+        search_glyph=22
+        search_gap=12
+        search_offset=4
+        search_size=17
+        nav_icon_size=17
+        nav_gap=9
+        nav_inactive=0.75
+        nav_area=44
+        result_width=110
+        selected_surface=0.15
+        tile_surface='#11223344'
+        tile_hover='#55667788'
+        tile_focus=0.66
+        tile_name_gap=10
+        power_height=44
+        power_radius=10
+        power_gap=10
+        power_inset=40
+        power_padding=16
+        power_surface='#10203040'
+        animation_duration=220
+        animation_fade=0.42
+    elif [ "$variant" = changed ]; then
+        search_surface=0.87
+        search_border=3
+        search_glyph=24
+        search_gap=14
+        search_offset=5
+        search_size=18
+        nav_icon_size=18
+        nav_gap=11
+        nav_inactive=0.81
+        nav_area=48
+        result_width=120
+        selected_surface=0.24
+        tile_surface='#22334455'
+        tile_hover='#66778899'
+        tile_focus=0.73
+        tile_name_gap=12
+        power_height=48
+        power_radius=12
+        power_gap=12
+        power_inset=44
+        power_padding=18
+        power_surface='#20304050'
+        animation_duration=260
+        animation_fade=0.46
+    elif [ "$variant" = invalid ]; then
+        search_surface=0.83
+        search_border=2
+        search_glyph=22
+        search_gap=12
+        search_offset=4
+        search_size=17
+        nav_icon_size=17
+        nav_gap=9
+        nav_inactive=0.75
+        nav_area=40
+        result_width=110
+        selected_surface=0.15
+        tile_surface='#61262b36'
+        tile_hover='#55667788'
+        tile_focus=0.66
+        tile_name_gap=10
+        power_height=44
+        power_radius=10
+        power_gap=10
+        power_inset=40
+        power_padding=16
+        power_surface='#10203040'
+        animation_duration=180
+        animation_fade=0.42
+    elif [ "$variant" = defaults ]; then
+        search_surface=0.92
+        search_border=1
+        search_glyph=18
+        search_gap=10
+        search_offset=3
+        search_size=16
+        nav_icon_size=16
+        nav_gap=6
+        nav_inactive=0.88
+        nav_area=40
+        result_width=96
+        selected_surface=0.18
+        tile_surface='#61262b36'
+        tile_hover='#8c3d424f'
+        tile_focus=0.7
+        tile_name_gap=8
+        power_height=38
+        power_radius=8
+        power_gap=8
+        power_inset=36
+        power_padding=14
+        power_surface='#bf33363d'
+        animation_duration=180
+        animation_fade=0.55
+    else
+        fail "unknown phase 8 widget variant: $variant"
+    fi
+
+    expect_field "$search" surfaceOpacity "$search_surface" "search surface opacity"
+    expect_field "$search" borderWidth "$search_border" "search border width"
+    expect_field "$search" glyphSize "$search_glyph" "search glyph size"
+    expect_field "$search" textGap "$search_gap" "search text gap"
+    expect_field "$search" fontOffset "$search_offset" "search font offset"
+    expect_field "$search" size "$search_size" "search input size"
+
+    must_contain "$grid" "baseSurface=$tile_surface" "grid idle surface did not reload"
+    must_contain "$grid" "hoverSurface=$tile_hover" "grid hover surface did not reload"
+    must_contain "$grid" "focusBar=$tile_focus" "grid focus bar opacity did not reload"
+    must_contain "$grid" "nameGap=$tile_name_gap" "grid name gap did not reload"
+
+    expect_field "$bottom" activeSurfaceOpacity "$selected_surface" "active navigation surface"
+    expect_field "$bottom" areaHeight "$nav_area" "navigation area height"
+    expect_field "$bottom" resultWidth "$result_width" "result label width"
+    must_contain "$bottom" "iconSize=$nav_icon_size" "navigation icon size did not reload"
+    must_contain "$bottom" "iconGap=$nav_gap" "navigation icon gap did not reload"
+    must_contain "$bottom" "inactiveOpacity=$nav_inactive" "navigation inactive opacity did not reload"
+
+    must_not_contain "$power" "content=false" "power view was not instantiated"
+    expect_field "$power" height "$power_height" "power item height"
+    expect_field "$power" radius "$power_radius" "power item radius"
+    expect_field "$power" gap "$power_gap" "power item gap"
+    expect_field "$power" inset "$power_inset" "power item inset"
+    expect_field "$power" padding "$power_padding" "power item padding"
+    must_contain "$power" "surface=$power_surface" "power surface did not reload"
+
+    expect_field "$animation" duration "$animation_duration" "animation duration"
+    must_contain "$animation" "resultsFadeFrom=$animation_fade" "result fade start did not reload"
+    expect_field "$layout" navSpacing 7 "derived navigation spacing"
+    expect_field "$layout" navHeight 31 "derived navigation button height"
+    expect_field "$layout" separators true "layout dividers"
+
+    echo "$cfg"
+    echo "$search"
+    echo "$grid"
+    echo "$bottom"
+    echo "$power"
+    echo "$animation"
+    echo "$layout"
+}
+
+phase8_snapshot_state() {
+    prefix=$1
+    call stats > "$stage/phase8-$prefix-stats"
+    call status > "$stage/phase8-$prefix-status"
+    call probe > "$stage/phase8-$prefix-probe"
+}
+
+phase8_assert_state_preserved() {
+    before_stats=$(cat "$stage/phase8-before-stats")
+    after_stats=$(cat "$stage/phase8-after-stats")
+    before_status=$(cat "$stage/phase8-before-status")
+    after_status=$(cat "$stage/phase8-after-status")
+    before_probe=$(cat "$stage/phase8-before-probe")
+    after_probe=$(cat "$stage/phase8-after-probe")
+
+    for name in core content windows catalogInit catalogScans searches delegates icons \
+        iconFailures activations launches views; do
+        expected=$(field "$before_stats" "$name")
+        expect_field "$after_stats" "$name" "$expected" "lifecycle counter $name changed"
+    done
+
+    for name in visible view query selected results content; do
+        expected=$(field "$before_status" "$name")
+        expect_field "$after_status" "$name" "$expected" "launcher state $name changed"
+    done
+
+    expect_field "$after_probe" windows 1 "window count after reload"
+    expect_field "$after_probe" windowVisible true "window visibility after reload"
+
+    call unfreezeCatalogWatch >/dev/null 2>&1 || true
+
+    echo "$after_stats"
+    echo "$after_status"
+    echo "$after_probe"
+}
+
+phase8_wait_stats_stable() {
+    i=0
+    stable=0
+    previous=""
+    while :; do
+        stats=$(call stats 2>/dev/null || true)
+        current="$(field "$stats" catalogScans)|$(field "$stats" searches)"
+        current="$current|$(field "$stats" delegates)|$(field "$stats" icons)"
+        if [ "$current" = "$previous" ]; then
+            stable=$((stable + 1))
+        else
+            stable=0
+        fi
+        previous=$current
+        if [ "$stable" -ge 12 ]; then
+            return 0
+        fi
+        i=$((i + 1))
+        if [ "$i" -gt 200 ]; then
+            printf '%s\n' "$stats" >&2
+            fail "timed out waiting for phase 8 lifecycle counters to settle"
+        fi
+        sleep 0.25
+    done
+}
+
+phase8_prepare_visible_state() {
+    expect "$(call show)" shown "phase 8 show"
+    wait_for_call_field_min entries 30 100 grid
+    wait_for_call_field_min delegates 15 100 stats
+    expect "$(call query theos)" accepted "phase 8 query"
+    wait_for_call_text "results=30" 100 status
+    expect "$(call select 0)" "selected=0" "phase 8 keyboard selection"
+    expect "$(call view power)" power "phase 8 power view"
+    must_not_contain "$(call power)" "content=false" "power view was not instantiated"
+    expect "$(call view all)" all "phase 8 return to all view"
+    phase8_wait_stats_stable
+    expect "$(call freezeCatalogWatch)" "catalogWatch=frozen" \
+        "phase 8 catalog watch freeze"
+}
+
+phase8_expect_set_failure() {
+    key=$1
+    spec=$2
+    if theosctl set "config.launcher.$key" "$spec" --wait-durable \
+        > "$stage/phase8-invalid-set.log" 2>&1; then
+        cat "$stage/phase8-invalid-set.log" >&2
+        fail "invalid canonical write was accepted: $key=$spec"
+    fi
+}
+
+write_visual_sessiond_fixture() {
+    target=$1
+    mkdir -p "$(dirname "$target")"
+    cat > "$target" <<'EOF'
+schema_version: 1
+config:
+  launcher:
+    accent_color: "#7fc8ff"
+    foreground_color: "#cccccc"
+    background_color: "#181b22"
+    corner_radius: 20
+    border_color: "#334455"
+    border_width: 2
+    panel_padding: 22
+    icon_size: 44
+    font_size: 13
+    blur_enabled: false
+    background_opacity: 0.9
+    panel_width: 780
+    panel_height: 520
+    panel_top_margin: 110
+    columns: 5
+    max_results: 60
+    views: [all, favorites, recent, power]
+    bottom_actions: [all, favorites, recent, power]
+    power_enabled: true
+    power_actions: [lock, logout, suspend, reboot, shutdown]
+EOF
+}
+
+start_visual_sessiond() {
+    bindir=$(find_bindir)
+    export PATH="$bindir:$PATH"
+    write_visual_sessiond_fixture "$stage/config/theos/config.yaml"
+    mkdir -p "$stage/state/theos"
+    XDG_CONFIG_HOME="$stage/config" XDG_STATE_HOME="$stage/state" \
+        "$bindir/theos-sessiond" --system-schema-dir "$root/sessiond/schemas" \
+        > "$stage/daemon.log" 2>&1 &
+    daemon_pid=$!
+    i=0
+    while ! busctl --user status org.theos.Session1 >/dev/null 2>&1; do
+        i=$((i + 1))
+        if [ "$i" -gt 100 ]; then
+            cat "$stage/daemon.log" >&2
+            fail "visual sessiond did not own org.theos.Session1"
+        fi
+        sleep 0.1
+    done
+}
+
+capture_screen() {
+    dest=$1
+    marker=$(mktemp "${TMPDIR:-/tmp}/theos-shot-marker.XXXXXX")
+    niri msg action screenshot-screen >/dev/null 2>&1 \
+        || fail "niri screenshot-screen is required for visual evidence"
+    i=0
+    while :; do
+        shot=$(find "${HOME}/Pictures/Screenshots" -maxdepth 1 -type f -name '*.png' \
+            -newer "$marker" 2>/dev/null | sort | tail -1)
+        [ -n "$shot" ] && break
+        i=$((i + 1))
+        if [ "$i" -gt 80 ]; then
+            fail "timed out waiting for a native Niri screenshot"
+        fi
+        sleep 0.2
+    done
+    cp "$shot" "$dest"
+    rm -f "$marker"
+}
+
 generate_apps() {
     dir=$1
     count=$2
@@ -410,6 +1216,7 @@ inner_visibility() {
     expect "$(call hide)" hidden "hide"
     expect "$(call hide)" already-hidden "duplicate hide"
     expect "$(call visible)" false "visible after hide"
+    wait_for_call_text "windowVisible=false" 30 probe
 
     # Rapid early commands: content is created by the first activation, while
     # later activations must not recreate the core or its single window.
@@ -429,6 +1236,7 @@ inner_visibility() {
         i=$((i + 1))
     done
     expect "$(call visible)" false "visible after ten toggles"
+    wait_for_call_text "windowVisible=false" 30 probe
 
     probe=$(call probe)
     expect_field "$probe" core 1 "core instances"
@@ -784,6 +1592,1746 @@ inner_failure() {
     echo "LAUNCHER_FAILURE_OK"
 }
 
+assert_layout_health() {
+    report=$1
+    search_bottom=$(field "$report" searchBottom)
+    content_top=$(field "$report" contentTop)
+    content_bottom=$(field "$report" contentBottom)
+    bottom_top=$(field "$report" bottomTop)
+    bottom_bottom=$(field "$report" bottomBottom)
+    card_y=$(field "$report" y)
+    card_size=$(field "$report" card)
+    card_h=${card_size#*x}
+    card_bottom=$((card_y + card_h))
+    padding=$(field "$report" padding)
+
+    [ "$content_top" -gt "$search_bottom" ] \
+        || fail "search and content overlap: $report"
+    [ "$bottom_top" -gt "$content_bottom" ] \
+        || fail "content and bottom navigation overlap: $report"
+    [ "$bottom_bottom" -ge "$bottom_top" ] \
+        || fail "bottom navigation has negative height: $report"
+    [ $((bottom_bottom + padding)) -le "$card_bottom" ] \
+        || fail "bottom navigation is clipped by the card edge: $report"
+}
+
+inner_layout() {
+    write_visual_config "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 12
+    launch_qs "$stage/config.yaml"
+    expect "$(call show)" shown "layout show"
+    wait_for_call_field_min delegates 1 100 stats
+
+    layout=$(call layout)
+    window=$(field "$layout" window)
+    card=$(field "$layout" card)
+    expect "$card" "760x540" "configured card size"
+    expect "$(field "$layout" y)" 96 "configured top margin"
+    expect "$(field "$layout" radius)" 20 "configured radius"
+    expect "$(field "$layout" border)" "1:#2f3642" "configured border"
+    expect "$(field "$layout" bg)" "#181b22" "configured background"
+    expect "$(field "$layout" opacity)" "0.92" "configured opacity"
+    expect "$(field "$layout" blur)" false "blur off by default"
+    expect "$(field "$layout" padding)" 20 "configured padding"
+    expect "$(field "$layout" separators)" true "section dividers"
+
+    window_w=${window%%x*}
+    card_w=${card%%x*}
+    expected_x=$(( (window_w - card_w) / 2 ))
+    actual_x=$(field "$layout" x)
+    if [ "$actual_x" -ne "$expected_x" ] && [ "$actual_x" -ne "$((expected_x + 1))" ]; then
+        fail "card not horizontally centered: x=$actual_x expected=$expected_x"
+    fi
+    search_bottom=$(field "$layout" searchBottom)
+    content_top=$(field "$layout" contentTop)
+    content_bottom=$(field "$layout" contentBottom)
+    bottom_top=$(field "$layout" bottomTop)
+    [ "$content_top" -gt "$search_bottom" ] || fail "search and content overlap"
+    [ "$bottom_top" -gt "$content_bottom" ] || fail "content and bottom navigation overlap"
+
+    echo "$layout"
+    echo "LAUNCHER_LAYOUT_OK"
+}
+
+inner_visual_config() {
+    write_visual_config "$stage/config.yaml" 700 500 80 0.88 2 16
+    generate_apps "$stage/data/applications" 12
+    launch_qs "$stage/config.yaml"
+    expect "$(call show)" shown "visual config show"
+    wait_for_call_field_min delegates 1 100 stats
+
+    before=$(call layout)
+    expect "$(field "$before" card)" "700x500" "initial configured size"
+    expect "$(field "$before" y)" 80 "initial top margin"
+    expect "$(field "$before" border)" "2:#2f3642" "initial border"
+    expect "$(field "$before" opacity)" "0.88" "initial opacity"
+    expect "$(field "$before" padding)" 16 "initial padding"
+
+    yq -i '.window.width = 820 | .window.height = 560 | .window.top-margin = 120
+        | .appearance.border-color = "#445566" | .appearance.border-width = 3
+        | .appearance.panel-padding = 24 | .background.opacity = 0.8' "$stage/config.yaml"
+    i=0
+    while :; do
+        after=$(call layout 2>/dev/null || true)
+        if [ "$(field "$after" card)" = "820x560" ] \
+            && [ "$(field "$after" y)" = 120 ] \
+            && [ "$(field "$after" border)" = "3:#445566" ] \
+            && [ "$(field "$after" padding)" = 24 ] \
+            && [ "$(field "$after" opacity)" = "0.8" ]; then
+            break
+        fi
+        i=$((i + 1))
+        if [ "$i" -gt 100 ]; then
+            printf '%s\n' "$after" >&2
+            fail "timed out waiting for visual config hot reload"
+        fi
+        sleep 0.1
+    done
+
+    cfg=$(call config)
+    for token in 'panel=820x560' 'top=120' 'borderColor=#445566' 'borderWidth=3' \
+        'padding=24' 'opacity=0.8'; do
+        must_contain "$cfg" "$token" "missing $token in config report"
+    done
+
+    echo "$before"
+    echo "$after"
+    echo "$cfg"
+    echo "LAUNCHER_VISUAL_CONFIG_OK"
+}
+
+inner_visual_sessiond() {
+    write_sessiond_selector "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 12
+    start_visual_sessiond
+    launch_qs "$stage/config.yaml"
+    wait_for_call_text "status=sessiond-connected" 150 config
+
+    expect "$(call show)" shown "visual sessiond show"
+    wait_for_call_field_min delegates 1 100 stats
+    layout=$(call layout)
+    cfg=$(call config)
+    expect "$(field "$layout" card)" "780x520" "canonical card size"
+    expect "$(field "$layout" y)" 110 "canonical top margin"
+    expect "$(field "$layout" border)" "2:#334455" "canonical border"
+    expect "$(field "$layout" padding)" 22 "canonical padding"
+    expect "$(field "$layout" opacity)" "0.9" "canonical opacity"
+    for token in 'panel=780x520' 'top=110' 'borderColor=#334455' 'padding=22'; do
+        must_contain "$cfg" "$token" "missing $token in canonical config report"
+    done
+
+    echo "$layout"
+    echo "$cfg"
+    echo "LAUNCHER_VISUAL_SESSIOND_OK"
+}
+
+inner_visual() {
+    artifacts="$root/docs/evidence/task-20261129-launcher-redesign-phase2/criteria/crit-visual/artifacts"
+    mkdir -p "$artifacts"
+    write_visual_config "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 12
+    launch_qs "$stage/config.yaml"
+    capture_screen "$artifacts/hidden.png"
+
+    expect "$(call show)" shown "visual show"
+    wait_for_call_field_min delegates 1 100 stats
+    sleep 0.4
+    layout=$(call layout)
+    capture_screen "$artifacts/visible.png"
+    {
+        echo "head=$(git -C "$root" rev-parse HEAD)"
+        echo "layout=$layout"
+        echo "status=$(call status)"
+        echo "config=$(call config)"
+        echo "probe=$(call probe)"
+    } > "$artifacts/runtime.log"
+
+    difference=$(compare -metric AE "$artifacts/hidden.png" "$artifacts/visible.png" null: 2>&1 || true)
+    difference=${difference%%.*}
+    case "$difference" in
+        ''|*[!0-9]*) fail "cannot compare visual screenshots: $difference" ;;
+    esac
+    [ "$difference" -gt 10000 ] \
+        || fail "hidden and visible screenshots differ by only $difference pixels"
+
+    printf 'pixel-difference=%s\n' "$difference"
+    echo "$layout"
+    echo "LAUNCHER_VISUAL_OK"
+}
+
+inner_search() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["search-height"] = 52 | .appearance["font-family"] = "FiraCode Nerd Font"' \
+        "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 12
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "search show"
+    wait_for_call_field_min delegates 1 100 stats
+
+    search=$(call search)
+    layout=$(call layout)
+    expect_field "$search" height 52 "configured search height"
+    expect_field "$search" radius 16 "rounded search surface"
+    expect_field "$search" focused true "automatic input focus"
+    expect_field "$search" icon true "search icon"
+    expect_field "$search" padding 14 "derived inner padding"
+    expect_field "$search" size 16 "readable input text size"
+    must_contain "$search" 'placeholder=Search applications...' \
+        "missing search placeholder"
+    must_contain "$search" 'font=FiraCode Nerd Font' \
+        "search font does not match the topbar convention"
+    must_contain "$search" 'border=#7fc8ff' \
+        "focused search border does not use the accent colour"
+    must_contain "$search" 'surface=#' "search surface has no explicit contrast colour"
+
+    # Query text must follow the shared Controller state in both directions.
+    expect "$(call query theos-test-002)" accepted "query"
+    wait_for_call_text "results=1" 80 status
+    search=$(call search)
+    expect_field "$search" text theos-test-002 "query text synchronized into the field"
+    expect_field "$search" placeholder - "placeholder hidden while typing"
+
+    # Enter-to-launch and navigation still use the unchanged key path.
+    expect "$(call key Down)" "selected=0" "down with one result"
+    expect "$(call setDryRun true)" "dryRun=true" "dry-run mode"
+    launched=$(call key Return)
+    must_contain "$launched" "dry-run:" "Return did not activate selection"
+    expect_field "$(call status)" visible false "visibility after launch"
+
+    expect "$(call show)" shown "show after launch"
+    expect_field "$(call search)" focused true "focus restored on next activation"
+
+    echo "$layout"
+    echo "$search"
+    echo "$launched"
+    echo "LAUNCHER_SEARCH_OK"
+}
+
+inner_search_config() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["search-height"] = 40 | .appearance["font-family"] = "Monospace"' \
+        "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 12
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "search config show"
+    wait_for_call_field_min delegates 1 100 stats
+    before=$(call search)
+    expect_field "$before" height 40 "initial search height"
+    must_contain "$before" 'font=Monospace' "initial search font"
+
+    yq -i '.appearance["search-height"] = 60 | .appearance["font-family"] = "FiraCode Nerd Font"' \
+        "$stage/config.yaml"
+    i=0
+    while :; do
+        after=$(call search 2>/dev/null || true)
+        if [ "$(field "$after" height)" = 60 ] \
+            && printf '%s' "$after" | grep -Fq 'font=FiraCode Nerd Font'; then
+            break
+        fi
+        i=$((i + 1))
+        if [ "$i" -gt 100 ]; then
+            printf '%s\n' "$after" >&2
+            fail "timed out waiting for search config hot reload"
+        fi
+        sleep 0.1
+    done
+
+    cfg=$(call config)
+    for token in 'searchHeight=60' 'font=FiraCode Nerd Font'; do
+        must_contain "$cfg" "$token" "missing $token in config report"
+    done
+
+    echo "$before"
+    echo "$after"
+    echo "$cfg"
+    echo "LAUNCHER_SEARCH_CONFIG_OK"
+}
+
+inner_search_sessiond() {
+    write_sessiond_selector "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 12
+    write_visual_sessiond_fixture "$stage/config/theos/config.yaml"
+    yq -i '.config.launcher.search_height = 56 | .config.launcher.font_family = "DejaVu Sans Mono"' \
+        "$stage/config/theos/config.yaml"
+
+    bindir=$(find_bindir)
+    export PATH="$bindir:$PATH"
+    mkdir -p "$stage/state/theos"
+    XDG_CONFIG_HOME="$stage/config" XDG_STATE_HOME="$stage/state" \
+        "$bindir/theos-sessiond" --system-schema-dir "$root/sessiond/schemas" \
+        > "$stage/daemon.log" 2>&1 &
+    daemon_pid=$!
+    i=0
+    while ! busctl --user status org.theos.Session1 >/dev/null 2>&1; do
+        i=$((i + 1))
+        if [ "$i" -gt 100 ]; then
+            cat "$stage/daemon.log" >&2
+            fail "search sessiond did not own org.theos.Session1"
+        fi
+        sleep 0.1
+    done
+
+    launch_qs "$stage/config.yaml"
+    wait_for_call_text "status=sessiond-connected" 150 config
+    expect "$(call show)" shown "search sessiond show"
+    wait_for_call_field_min delegates 1 100 stats
+
+    search=$(call search)
+    cfg=$(call config)
+    expect_field "$search" height 56 "canonical search height"
+    must_contain "$search" 'font=DejaVu Sans Mono' "canonical search font"
+    must_contain "$cfg" 'searchHeight=56' "canonical config report height"
+    must_contain "$cfg" 'font=DejaVu Sans Mono' "canonical config report font"
+
+    echo "$search"
+    echo "$cfg"
+    echo "LAUNCHER_SEARCH_SESSIOND_OK"
+}
+
+inner_search_visual() {
+    artifacts="$root/docs/evidence/task-20261129-launcher-redesign-phase3/criteria/crit-search-visual/artifacts"
+    mkdir -p "$artifacts"
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["search-height"] = 60' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 12
+    launch_qs "$stage/config.yaml"
+
+    capture_screen "$artifacts/hidden.png"
+    expect "$(call show)" shown "search visual show"
+    wait_for_call_field_min delegates 1 100 stats
+    sleep 0.4
+    layout=$(call layout)
+    search=$(call search)
+    capture_screen "$artifacts/visible.png"
+    {
+        echo "head=$(git -C "$root" rev-parse HEAD)"
+        echo "layout=$layout"
+        echo "search=$search"
+        echo "status=$(call status)"
+        echo "config=$(call config)"
+    } > "$artifacts/runtime.log"
+
+    python3 - "$artifacts/hidden.png" "$artifacts/visible.png" "$search" <<'PY'
+import subprocess
+import sys
+
+hidden, visible, report = sys.argv[1:]
+
+
+def value(report, key):
+    for token in report.split():
+        if token.startswith(key + "="):
+            return token.split("=", 1)[1]
+    return None
+
+
+height = int(value(report, "height"))
+surface = value(report, "surface")
+if not surface or not surface.startswith("#"):
+    raise SystemExit(f"search diagnostic has no surface colour: {report}")
+target = tuple(int(surface[i:i + 2], 16) for i in (1, 3, 5))
+width, screen_height = 1366, 768
+
+
+def pixels(path):
+    raw = subprocess.check_output(["magick", path, "-depth", "8", "rgb:-"])
+    return raw
+
+
+def colour(raw, x, y):
+    index = (y * width + x) * 3
+    return raw[index], raw[index + 1], raw[index + 2]
+
+
+def panel_bounds(raw):
+    def near(x, y):
+        r, g, b = colour(raw, x, y)
+        return 20 <= r <= 30 and 23 <= g <= 32 and 28 <= b <= 38
+
+    rows = [y for y in range(screen_height)
+            if sum(near(x, y) for x in range(200, 1200)) > 700]
+    if not rows:
+        raise SystemExit("no launcher panel found in the captured screenshot")
+    top, bottom = min(rows), max(rows)
+    cols = [x for x in range(width)
+            if sum(near(x, y) for y in range(top, bottom + 1)) > 400]
+    if not cols:
+        raise SystemExit("no launcher panel columns found")
+    return min(cols), max(cols), top, bottom
+
+
+def band(raw, bounds):
+    left, right, top, bottom = bounds
+    counts = []
+    start = max(0, top - 60)
+    end = min(bottom, top + 220)
+    for y in range(start, end):
+        matches = sum(
+            1 for x in range(left + 80, right - 80)
+            if all(abs(colour(raw, x, y)[channel] - target[channel]) <= 3
+                   for channel in range(3))
+        )
+        counts.append((y, matches))
+    runs, current = [], []
+    for y, matches in counts:
+        if matches > 500:
+            current.append(y)
+        elif current:
+            runs.append(current)
+            current = []
+    if current:
+        runs.append(current)
+    # Text and glyph rows interrupt the otherwise full-width surface; bridge
+    # those short gaps so the whole input is measured as one band.
+    merged = []
+    for run in runs:
+        if merged and run[0] - merged[-1][-1] <= 15:
+            merged[-1].extend(run)
+        else:
+            merged.append(list(run))
+    return max(merged, key=len) if merged else []
+
+
+visible_raw = pixels(visible)
+hidden_raw = pixels(hidden)
+bounds = panel_bounds(visible_raw)
+run = band(visible_raw, bounds)
+hidden_run = band(hidden_raw, bounds)
+if len(run) < height - 8 or len(run) > height + 4:
+    raise SystemExit(
+        f"search band height {len(run)} does not match configured {height}"
+    )
+if len(hidden_run) > 8:
+    raise SystemExit(f"search surface also present while hidden: {len(hidden_run)} rows")
+print(f"panel={bounds[0]}..{bounds[1]}x{bounds[2]}..{bounds[3]} "
+      f"surface={surface} band={run[0]}..{run[-1]} rows={len(run)}")
+PY
+
+    echo "$layout"
+    echo "$search"
+    echo "LAUNCHER_SEARCH_VISUAL_OK"
+}
+
+inner_grid() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "grid show"
+    wait_for_call_field_min delegates 15 100 grid
+
+    grid=$(call grid)
+    cfg=$(call config)
+    stats=$(call stats)
+
+    expect_field "$grid" columns 5 "grid columns"
+    expect_field "$grid" rows 3 "three visible rows at default panel size"
+    expect_field "$grid" cellWidth 144 "uniform grid cell width"
+    expect_field "$grid" cellHeight 104 "icon-size plus fixed label budget"
+    expect_field "$grid" spacing 5 "padding-derived tile spacing"
+    expect_field "$grid" tileRadius 12 "derived rounded tile radius"
+    expect_field "$grid" iconSize 52 "large default icon"
+    expect_field "$grid" entries 30 "catalog entry count"
+    expect_field "$grid" visible 15 "bounded visible slice"
+    expect_field "$grid" capacity 15 "bounded grid capacity"
+    expect_field "$grid" delegates 15 "bounded delegate count"
+    expect_field "$grid" selected 0 "initial selection"
+    expect_field "$grid" selectionSource keyboard "initial keyboard focus"
+    expect_field "$cfg" iconSize 52 "configured icon size"
+    expect_field "$cfg" spacing 5 "configured grid spacing"
+    expect_field "$cfg" tileRadius 12 "configured tile radius"
+    expect_field "$cfg" cellHeight 104 "configured cell height"
+
+    for token in \
+        'selectedTile=index=0' \
+        'selected=true' \
+        'hovered=false' \
+        'keyboardFocus=true' \
+        'iconAsync=true' \
+        'iconReady=true' \
+        'nameGap=8' \
+        'nameAlign=true' \
+        'nameElide=true' \
+        'nameLines=1' \
+        'accentOpacity=0.14' \
+        'borderWidth=1' \
+        'focusBar=0.7'
+    do
+        must_contain "$grid" "$token" "missing tile diagnostic '$token'"
+    done
+    for token in 'baseSurface=#' 'hoverSurface=#' 'accentSurface=#7fc8ff' \
+        'borderColor=#7fc8ff'; do
+        must_contain "$grid" "$token" "missing tile colour '$token'"
+    done
+    [ "$(field "$stats" icons)" -lt 30 ] \
+        || fail "all catalog icons were decoded"
+
+    expect "$(call key Right)" "selected=1" "keyboard selection movement"
+    moved=$(call grid)
+    expect_field "$moved" selected 1 "selection after Right"
+    expect_field "$moved" selectionSource keyboard "keyboard focus after Right"
+    must_contain "$moved" 'selectedTile=index=1' \
+        "selection highlight did not move with the keyboard"
+    expect_field "$moved" keyboardFocus true "keyboard focus on moved tile"
+
+    echo "$grid"
+    echo "$moved"
+    echo "$cfg"
+    echo "$stats"
+    echo "LAUNCHER_GRID_OK"
+}
+
+inner_grid_lazy() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 60
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "grid lazy show"
+    wait_for_call_field_min entries 60 100 catalog
+    wait_for_call_field_min delegates 15 100 grid
+    sleep 0.4
+
+    first=$(call stats)
+    grid=$(call grid)
+    delegates=$(field "$first" delegates)
+    icons=$(field "$first" icons)
+    [ "$delegates" -gt 0 ] || fail "no delegates after activation"
+    [ "$delegates" -lt 60 ] || fail "delegates are not bounded by catalog"
+    [ "$icons" -gt 0 ] || fail "no icons decoded after activation"
+    [ "$icons" -lt 60 ] || fail "icons are not bounded by catalog"
+    expect_field "$grid" entries 60 "large catalog entries"
+    expect_field "$grid" visible 15 "bounded visible slice"
+    expect_field "$grid" capacity 15 "bounded capacity"
+    expect_field "$grid" delegates 15 "bounded delegates"
+
+    call resetStats >/dev/null
+    baseline=$(call stats)
+    expect_field "$baseline" catalogInit 0 "catalog initialized after reset"
+    expect_field "$baseline" delegates 0 "delegates created after reset"
+    expect_field "$baseline" icons 0 "icons decoded after reset"
+
+    i=1
+    while [ "$i" -le 5 ]; do
+        expect "$(call hide)" hidden "grid lazy hide $i"
+        expect "$(call show)" shown "grid lazy show $i"
+        i=$((i + 1))
+        sleep 0.1
+    done
+
+    final=$(call stats)
+    for name in core windows content catalogInit delegates icons searches; do
+        expect_field "$final" "$name" "$(field "$baseline" "$name")" \
+            "hidden/show cycle changed $name"
+    done
+
+    echo "$first"
+    echo "$grid"
+    echo "$baseline"
+    echo "$final"
+    echo "LAUNCHER_GRID_LAZY_OK"
+}
+
+inner_grid_visual() {
+    artifacts="$root/docs/evidence/task-20261130-launcher-redesign-phase4/criteria/crit-grid-visual/artifacts"
+    mkdir -p "$artifacts"
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    capture_screen "$artifacts/baseline.png"
+    launch_qs "$stage/config.yaml"
+
+    capture_screen "$artifacts/hidden.png"
+    expect "$(call show)" shown "grid visual show"
+    wait_for_call_field_min delegates 15 100 grid
+    expect "$(call key Right)" "selected=1" "grid visual selection"
+
+    i=0
+    while [ "$(field "$(call grid)" selected)" != 1 ]; do
+        i=$((i + 1))
+        if [ "$i" -gt 100 ]; then
+            fail "timed out waiting for the grid highlight to move"
+        fi
+        sleep 0.1
+    done
+    sleep 0.4
+
+    layout=$(call layout)
+    grid=$(call grid)
+    search=$(call search)
+    cfg=$(call config)
+    capture_screen "$artifacts/visible.png"
+    {
+        echo "head=$(git -C "$root" rev-parse HEAD)"
+        echo "layout=$layout"
+        echo "grid=$grid"
+        echo "search=$search"
+        echo "status=$(call status)"
+        echo "config=$cfg"
+    } > "$artifacts/runtime.log"
+
+    python3 - "$artifacts/baseline.png" "$artifacts/hidden.png" "$artifacts/visible.png" "$grid" "$layout" <<'PY'
+import subprocess
+import sys
+
+baseline, hidden, visible, grid, layout = sys.argv[1:6]
+
+
+def value(report, key):
+    for token in report.split():
+        if token.startswith(key + "="):
+            return token.split("=", 1)[1]
+    return None
+
+
+accent = value(grid, "accentSurface")
+cell_width = value(grid, "cellWidth")
+content_top = value(layout, "contentTop")
+if not accent or not accent.startswith("#"):
+    raise SystemExit(f"grid diagnostic has no accent colour: {grid}")
+if not cell_width or not cell_width.isdigit():
+    raise SystemExit(f"grid diagnostic has no cell width: {grid}")
+if not content_top or not content_top.isdigit():
+    raise SystemExit(f"layout diagnostic has no content top: {layout}")
+target = tuple(int(accent[i:i + 2], 16) for i in (1, 3, 5))
+width, screen_height = 1366, 768
+
+
+def pixels(path):
+    return subprocess.check_output(["magick", path, "-depth", "8", "rgb:-"])
+
+
+def colour(raw, x, y):
+    index = (y * width + x) * 3
+    return raw[index], raw[index + 1], raw[index + 2]
+
+
+def panel_bounds(raw):
+    def near(x, y):
+        r, g, b = colour(raw, x, y)
+        return 20 <= r <= 30 and 23 <= g <= 32 and 28 <= b <= 38
+
+    rows = [y for y in range(screen_height)
+            if sum(near(x, y) for x in range(200, 1200)) > 700]
+    if not rows:
+        raise SystemExit("no launcher panel found in the captured screenshot")
+    top, bottom = min(rows), max(rows)
+    cols = [x for x in range(width)
+            if sum(near(x, y) for y in range(top, bottom + 1)) > 400]
+    if not cols:
+        raise SystemExit("no launcher panel columns found")
+    return min(cols), max(cols), top, bottom
+
+
+visible_raw = pixels(visible)
+hidden_raw = pixels(hidden)
+baseline_raw = pixels(baseline)
+left, right, top, bottom = panel_bounds(visible_raw)
+region_top = top + int(content_top) + 25
+region_bottom = min(bottom - 70, screen_height - 1)
+
+
+def accent_points(raw, count_only=False):
+    points = []
+    for y in range(region_top, region_bottom):
+        for x in range(left + 10, right - 10):
+            r, g, b = colour(raw, x, y)
+            if abs(r - target[0]) <= 4 and abs(g - target[1]) <= 4 \
+                    and abs(b - target[2]) <= 4:
+                if count_only:
+                    points.append(1)
+                else:
+                    points.append((x, y))
+    return len(points) if count_only else points
+
+
+def changed_points(raw_a, raw_b):
+    count = 0
+    for y in range(region_top, region_bottom):
+        for x in range(left + 10, right - 10):
+            index = (y * width + x) * 3
+            if sum(abs(raw_a[index + channel] - raw_b[index + channel])
+                   for channel in range(3)) > 6:
+                count += 1
+    return count
+
+
+points = accent_points(visible_raw)
+hidden_count = changed_points(hidden_raw, baseline_raw)
+if len(points) < 30:
+    raise SystemExit(f"selected tile accent is not visible in grid: {len(points)} pixels")
+if hidden_count > 10:
+    raise SystemExit(f"hidden launcher changed the screen: {hidden_count} pixels")
+xs = [x for x, _ in points]
+ys = [y for _, y in points]
+bbox_width = max(xs) - min(xs) + 1
+if bbox_width > int(cell_width) + 24:
+    raise SystemExit(
+        f"selection accent spans {bbox_width}px, wider than one cell "
+        f"({cell_width}px)"
+    )
+if min(xs) < left + 10 or max(xs) > right - 10:
+    raise SystemExit("selection accent escaped the popup card")
+print(f"accent={accent} pixels={len(points)} hidden={hidden_count} "
+      f"bbox={min(xs)}..{max(xs)}x{min(ys)}..{max(ys)} cell={cell_width}")
+PY
+
+    echo "$layout"
+    echo "$grid"
+    echo "LAUNCHER_GRID_VISUAL_OK"
+}
+
+inner_layout_rows() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "layout rows show"
+    wait_for_call_field_min delegates 15 100 grid
+
+    three=$(call layout)
+    grid_three=$(call grid)
+    cfg_three=$(call config)
+    expect_field "$three" card 760x540 "default three-row card"
+    expect_field "$three" configuredRows 3 "default configured rows"
+    expect_field "$three" autoHeight true "default auto height"
+    expect_field "$grid_three" rows 3 "default rendered rows"
+    expect_field "$grid_three" cellHeight 104 "default cell height"
+    expect_field "$grid_three" delegates 15 "default bounded delegates"
+    expect_field "$grid_three" visible 15 "default visible entries"
+    must_contain "$cfg_three" 'panel=760x540' "default config panel"
+    assert_layout_health "$three"
+
+    yq -i '.content.rows = 4' "$stage/config.yaml"
+    wait_for_call_field_eq card 760x644 100 layout
+    wait_for_call_field_eq rows 4 100 grid
+
+    four=$(call layout)
+    grid_four=$(call grid)
+    cfg_four=$(call config)
+    expect_field "$four" card 760x644 "four-row derived card height"
+    expect_field "$four" configuredRows 4 "four configured rows"
+    expect_field "$four" autoHeight true "auto height after row change"
+    expect_field "$grid_four" rows 4 "four rendered rows"
+    expect_field "$grid_four" delegates 20 "four-row delegate count"
+    expect_field "$grid_four" visible 20 "four-row visible entries"
+    expect_field "$grid_four" capacity 20 "four-row capacity"
+    must_contain "$cfg_four" 'panel=760x644' "four-row config panel"
+    must_contain "$cfg_four" 'rows=4' "four-row config report"
+    assert_layout_health "$four"
+    [ "$(field "$grid_four" lastTileRight)" -le "$(field "$grid_four" gridWidth)" ] \
+        || fail "four-row grid tiles exceed the content width: $grid_four"
+
+    echo "$three"
+    echo "$grid_three"
+    echo "$four"
+    echo "$grid_four"
+    echo "LAUNCHER_LAYOUT_ROWS_OK"
+}
+
+inner_layout_metrics() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '
+        .appearance["icon-size"] = 56
+        | .appearance["grid-spacing"] = 7
+        | .appearance["horizontal-spacing"] = 9
+        | .appearance["vertical-spacing"] = 4
+        | .appearance["cell-width"] = 118
+        | .appearance["cell-height"] = 110
+        | .content.columns = 4
+        | .content.rows = 3
+        | .content["max-visible"] = 8
+    ' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "layout metrics show"
+    wait_for_call_field_min delegates 8 100 grid
+
+    cfg=$(call config)
+    grid=$(call grid)
+    layout=$(call layout)
+    for token in \
+        'columns=4' 'effectiveColumns=4' 'rows=3' 'maxVisible=8' \
+        'effectiveMaxVisible=8' 'spacing=7' 'hSpacing=9' 'vSpacing=4' \
+        'cellHeight=108' 'effectiveCellHeight=110' 'cellWidth=118' \
+        'panel=760x540'
+    do
+        must_contain "$cfg" "$token" "missing config metric '$token'"
+    done
+    for token in \
+        'columns=4' 'effectiveColumns=4' 'rows=3' 'cellWidth=118' \
+        'cellHeight=110' 'spacing=7' 'hSpacing=9' 'vSpacing=4' \
+        'cellWidthOverride=118' 'cellHeightOverride=110' \
+        'maxVisible=8' 'effectiveMaxVisible=8' 'gridOffset=124' \
+        'delegates=8' 'visible=8' 'capacity=8'
+    do
+        must_contain "$grid" "$token" "missing grid metric '$token'"
+    done
+    must_contain "$grid" 'selectedTile=' "metrics grid has no selected tile"
+    must_contain "$grid" 'iconSize=56' "configured icon size not rendered"
+    must_contain "$grid" 'hSpacing=9' "horizontal spacing not rendered"
+    must_contain "$grid" 'vSpacing=4' "vertical spacing not rendered"
+    [ "$(field "$grid" lastTileRight)" -le "$(field "$grid" gridWidth)" ] \
+        || fail "capped cell width produced an overflowing tile: $grid"
+    assert_layout_health "$layout"
+
+    echo "$cfg"
+    echo "$grid"
+    echo "$layout"
+    echo "LAUNCHER_LAYOUT_METRICS_OK"
+}
+
+inner_layout_bounds() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '
+        .appearance["icon-size"] = -5
+        | .appearance["grid-spacing"] = -9
+        | .appearance["horizontal-spacing"] = 99
+        | .appearance["vertical-spacing"] = -2
+        | .appearance["cell-width"] = -1
+        | .appearance["cell-height"] = 9999
+        | .content.rows = 99
+        | .content.columns = 0
+        | .content["max-visible"] = -7
+        | .window["auto-height"] = "yes"
+    ' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "layout bounds show"
+    wait_for_call_field_min delegates 15 100 grid
+
+    cfg=$(call config)
+    grid=$(call grid)
+    for token in \
+        'iconSize=52' 'spacing=5' 'hSpacing=5' 'vSpacing=5' \
+        'cellWidth=0' 'effectiveCellHeight=104' 'rows=3' 'columns=5' \
+        'maxVisible=0' 'effectiveMaxVisible=15' 'autoHeight=true' \
+        'panel=760x540'
+    do
+        must_contain "$cfg" "$token" "invalid value did not fall back: '$token'"
+    done
+    expect_field "$grid" rows 3 "invalid row fallback"
+    expect_field "$grid" delegates 15 "invalid value delegate fallback"
+
+    yq -i '.content.rows = 8 | .window["top-margin"] = 320' "$stage/config.yaml"
+    wait_for_call_field_eq configuredRows 8 100 layout
+    constrained=$(call layout)
+    grid_constrained=$(call grid)
+    expect_field "$constrained" card 760x428 "screen-clamped card height"
+    expect_field "$grid_constrained" configuredRows 8 "constrained configured rows"
+    actual_rows=$(field "$grid_constrained" rows)
+    [ "$actual_rows" -ge 1 ] || fail "constrained grid has no rows: $grid_constrained"
+    [ "$actual_rows" -lt 8 ] || fail "constrained grid did not reduce rows: $grid_constrained"
+    delegates=$(field "$grid_constrained" delegates)
+    [ "$delegates" -le $((8 * 5)) ] || fail "constrained grid exceeded its viewport"
+    [ "$(field "$grid_constrained" lastTileRight)" \
+        -le "$(field "$grid_constrained" gridWidth)" ] \
+        || fail "constrained grid tiles exceed the content width"
+    assert_layout_health "$constrained"
+
+    yq -i '.window["auto-height"] = false | .content.rows = 4 | .window["top-margin"] = 96' \
+        "$stage/config.yaml"
+    wait_for_call_field_eq autoHeight false 100 layout
+    explicit=$(call layout)
+    grid_explicit=$(call grid)
+    expect_field "$explicit" card 760x540 "explicit height is preserved"
+    expect_field "$explicit" configuredRows 4 "explicit height configured rows"
+    expect_field "$grid_explicit" rows 3 "explicit height clamps rendered rows"
+    assert_layout_health "$explicit"
+
+    if [ -s "$stage/qs.log" ]; then
+        must_not_contain "$(cat "$stage/qs.log")" "TypeError" \
+            "invalid layout values caused a QML type error"
+        must_not_contain "$(cat "$stage/qs.log")" "ReferenceError" \
+            "invalid layout values caused a QML reference error"
+    fi
+
+    echo "$cfg"
+    echo "$constrained"
+    echo "$grid_constrained"
+    echo "$explicit"
+    echo "LAUNCHER_LAYOUT_BOUNDS_OK"
+}
+
+inner_layout_lazy() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '
+        .appearance["icon-size"] = 52
+        | .content.rows = 4
+        | .content["max-visible"] = 18
+    ' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 60
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "layout lazy show"
+    wait_for_call_field_min entries 60 100 catalog
+    wait_for_call_field_min delegates 18 100 grid
+    sleep 0.4
+
+    first=$(call stats)
+    grid=$(call grid)
+    delegates=$(field "$first" delegates)
+    icons=$(field "$first" icons)
+    [ "$delegates" -gt 0 ] || fail "no delegates were created"
+    [ "$delegates" -lt 60 ] || fail "delegates are not bounded by catalog"
+    [ "$icons" -gt 0 ] || fail "no icons were decoded"
+    [ "$icons" -lt 60 ] || fail "all catalog icons were decoded"
+    expect_field "$grid" rows 4 "lazy grid rows"
+    expect_field "$grid" delegates 18 "lazy grid delegates"
+    expect_field "$grid" visible 18 "lazy grid visible entries"
+    expect_field "$grid" capacity 18 "lazy grid capacity"
+    expect_field "$grid" effectiveMaxVisible 18 "lazy grid configured cap"
+
+    call resetStats >/dev/null
+    baseline=$(call stats)
+    expect_field "$baseline" catalogInit 0 "catalog initialized after reset"
+    expect_field "$baseline" delegates 0 "delegates created after reset"
+    expect_field "$baseline" icons 0 "icons decoded after reset"
+
+    i=1
+    while [ "$i" -le 5 ]; do
+        expect "$(call hide)" hidden "layout lazy hide $i"
+        expect "$(call show)" shown "layout lazy show $i"
+        i=$((i + 1))
+        sleep 0.1
+    done
+
+    final=$(call stats)
+    for name in core windows content catalogInit delegates icons searches; do
+        expect_field "$final" "$name" "$(field "$baseline" "$name")" \
+            "hidden/show cycle changed $name"
+    done
+
+    echo "$first"
+    echo "$grid"
+    echo "$baseline"
+    echo "$final"
+    echo "LAUNCHER_LAYOUT_LAZY_OK"
+}
+
+inner_layout_visual() {
+    artifacts="$root/docs/evidence/task-20261130-launcher-redesign-phase5/criteria/crit-visual/artifacts"
+    mkdir -p "$artifacts"
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52 | .content.rows = 4' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    capture_screen "$artifacts/baseline.png"
+    launch_qs "$stage/config.yaml"
+
+    capture_screen "$artifacts/hidden.png"
+    expect "$(call show)" shown "layout visual show"
+    wait_for_call_field_min delegates 20 100 grid
+    expect "$(call key Right)" "selected=1" "layout visual selection"
+
+    i=0
+    while [ "$(field "$(call grid)" selected)" != 1 ]; do
+        i=$((i + 1))
+        if [ "$i" -gt 100 ]; then
+            fail "timed out waiting for the configurable grid highlight"
+        fi
+        sleep 0.1
+    done
+    sleep 0.4
+
+    layout=$(call layout)
+    grid=$(call grid)
+    cfg=$(call config)
+    capture_screen "$artifacts/visible.png"
+    {
+        echo "head=$(git -C "$root" rev-parse HEAD)"
+        echo "layout=$layout"
+        echo "grid=$grid"
+        echo "config=$cfg"
+        echo "status=$(call status)"
+    } > "$artifacts/runtime.log"
+
+    expect_field "$layout" card 760x644 "visual four-row card"
+    expect_field "$grid" rows 4 "visual four-row grid"
+    expect_field "$grid" delegates 20 "visual four-row delegates"
+    [ "$(field "$grid" lastTileRight)" -le "$(field "$grid" gridWidth)" ] \
+        || fail "visual grid tiles exceed the content width"
+    assert_layout_health "$layout"
+    must_contain "$cfg" 'rows=4' "visual config does not report four rows"
+
+    python3 - "$artifacts/baseline.png" "$artifacts/hidden.png" "$artifacts/visible.png" "$grid" "$layout" <<'PY'
+import subprocess
+import sys
+
+baseline, hidden, visible, grid, layout = sys.argv[1:6]
+
+
+def value(report, key):
+    for token in report.split():
+        if token.startswith(key + "="):
+            return token.split("=", 1)[1]
+    return None
+
+
+accent = value(grid, "accentSurface")
+cell_width = value(grid, "cellWidth")
+content_top = value(layout, "contentTop")
+if not accent or not accent.startswith("#"):
+    raise SystemExit(f"grid diagnostic has no accent colour: {grid}")
+if not cell_width or not cell_width.isdigit():
+    raise SystemExit(f"grid diagnostic has no cell width: {grid}")
+if not content_top or not content_top.isdigit():
+    raise SystemExit(f"layout diagnostic has no content top: {layout}")
+target = tuple(int(accent[i:i + 2], 16) for i in (1, 3, 5))
+width, screen_height = 1366, 768
+
+
+def pixels(path):
+    return subprocess.check_output(["magick", path, "-depth", "8", "rgb:-"])
+
+
+def colour(raw, x, y):
+    index = (y * width + x) * 3
+    return raw[index], raw[index + 1], raw[index + 2]
+
+
+def panel_bounds(raw):
+    def near(x, y):
+        r, g, b = colour(raw, x, y)
+        return 20 <= r <= 30 and 23 <= g <= 32 and 28 <= b <= 38
+
+    rows = [y for y in range(screen_height)
+            if sum(near(x, y) for x in range(200, 1200)) > 700]
+    if not rows:
+        raise SystemExit("no launcher panel found in the captured screenshot")
+    top, bottom = min(rows), max(rows)
+    cols = [x for x in range(width)
+            if sum(near(x, y) for y in range(top, bottom + 1)) > 400]
+    if not cols:
+        raise SystemExit("no launcher panel columns found")
+    return min(cols), max(cols), top, bottom
+
+
+visible_raw = pixels(visible)
+hidden_raw = pixels(hidden)
+baseline_raw = pixels(baseline)
+left, right, top, bottom = panel_bounds(visible_raw)
+region_top = top + int(content_top) + 25
+region_bottom = min(bottom - 70, screen_height - 1)
+
+
+def accent_points(raw, count_only=False):
+    points = []
+    for y in range(region_top, region_bottom):
+        for x in range(left + 10, right - 10):
+            r, g, b = colour(raw, x, y)
+            if abs(r - target[0]) <= 4 and abs(g - target[1]) <= 4 \
+                    and abs(b - target[2]) <= 4:
+                points.append(1 if count_only else (x, y))
+    return len(points) if count_only else points
+
+
+def changed_points(raw_a, raw_b):
+    count = 0
+    for y in range(region_top, region_bottom):
+        for x in range(left + 10, right - 10):
+            index = (y * width + x) * 3
+            if sum(abs(raw_a[index + channel] - raw_b[index + channel])
+                   for channel in range(3)) > 6:
+                count += 1
+    return count
+
+
+points = accent_points(visible_raw)
+hidden_count = changed_points(hidden_raw, baseline_raw)
+if len(points) < 30:
+    raise SystemExit(f"selected tile accent is not visible: {len(points)} pixels")
+if hidden_count > 10:
+    raise SystemExit(f"hidden launcher changed the screen: {hidden_count} pixels")
+xs = [x for x, _ in points]
+ys = [y for _, y in points]
+bbox_width = max(xs) - min(xs) + 1
+if bbox_width > int(cell_width) + 24:
+    raise SystemExit(
+        f"selection accent spans {bbox_width}px, wider than one cell "
+        f"({cell_width}px)"
+    )
+if min(xs) < left + 10 or max(xs) > right - 10:
+    raise SystemExit("selection accent escaped the popup card")
+print(f"accent={accent} pixels={len(points)} hidden={hidden_count} "
+      f"bbox={min(xs)}..{max(xs)}x{min(ys)}..{max(ys)} cell={cell_width}")
+PY
+
+    echo "$layout"
+    echo "$grid"
+    echo "LAUNCHER_LAYOUT_VISUAL_OK"
+}
+
+inner_bottom_nav() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "bottom navigation show"
+    wait_for_call_field_min delegates 15 100 grid
+
+    bottom=$(call bottom)
+    layout=$(call layout)
+    config=$(call config)
+    expect_field "$bottom" entries all,favorites,recent,power "bottom navigation entries"
+    expect_field "$bottom" count 4 "bottom navigation button count"
+    expect_field "$bottom" accent "#7fc8ff" "bottom navigation accent"
+    expect_field "$bottom" active all "bottom navigation active view"
+    expect_field "$bottom" spacing 7 "bottom navigation shared spacing"
+    expect_field "$bottom" buttonWidth 144 "bottom navigation uniform width"
+    expect_field "$bottom" buttonHeight 31 "bottom navigation button height"
+    expect_field "$layout" navSpacing 7 "layout navigation spacing"
+    expect_field "$layout" navHeight 31 "layout navigation height"
+    expect_field "$layout" navActive all "layout active view"
+    must_contain "$config" 'bottom=all,favorites,recent,power' "config bottom actions"
+    assert_layout_health "$layout"
+
+    for spec in \
+        'all|All Applications|view-grid|#7fc8ff|true' \
+        'favorites|Favorites|star|#cccccc|false' \
+        'recent|Recent|view-history|#cccccc|false' \
+        'power|Power|system-shutdown|#cccccc|false'
+    do
+        action=${spec%%|*}
+        rest=${spec#*|}
+        label=${rest%%|*}
+        rest=${rest#*|}
+        icon=${rest%%|*}
+        rest=${rest#*|}
+        surface=${rest%%|*}
+        active=${rest##*|}
+        part=$(printf '%s\n' "$bottom" | tr '|' '\n' | grep "action=$action," || true)
+        [ -n "$part" ] || fail "bottom navigation has no $action button: $bottom"
+        must_contain "$part" "label=$label" "wrong $action label"
+        must_contain "$part" "icon=$icon" "wrong $action icon"
+        must_contain "$part" "surface=$surface" "wrong $action surface"
+        must_contain "$part" "active=$active" "wrong $action state"
+        must_contain "$part" "width=144" "non-uniform $action width"
+        must_contain "$part" "height=31" "non-uniform $action height"
+    done
+
+    expect "$(call view favorites)" favorites "switch to favorites"
+    wait_for_call_field_eq navActive favorites 100 layout
+    switched=$(call bottom)
+    expect_field "$switched" active favorites "active view after switch"
+
+    echo "$bottom"
+    echo "$layout"
+    echo "$switched"
+    echo "LAUNCHER_BOTTOM_NAV_OK"
+}
+
+inner_bottom_nav_power() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    call resetStats >/dev/null
+    expect "$(call show)" shown "bottom power show"
+    wait_for_call_field_min delegates 15 100 grid
+
+    grid=$(call grid)
+    catalog=$(call catalog)
+    for action in lock logout suspend reboot shutdown; do
+        must_not_contain "$grid" "$action" "$action leaked into the application grid"
+        must_not_contain "$catalog" "$action" "$action leaked into the catalog"
+    done
+
+    expect "$(call view power)" power "open power view"
+    wait_for_stats_contains "views=all:0,favorites:0,recent:0,power:1" 80
+    status=$(call status)
+    bottom=$(call bottom)
+    power_grid=$(call grid)
+    expect_field "$status" view power "status after opening power"
+    expect_field "$bottom" active power "bottom navigation power state"
+    for action in lock logout suspend reboot shutdown; do
+        must_not_contain "$power_grid" "$action" "$action leaked into power grid"
+    done
+
+    expect "$(call view all)" all "return to applications"
+    wait_for_call_text "view=all" 100 status
+    restored=$(call bottom)
+    final_stats=$(call stats)
+    final_grid=$(call grid)
+    expect_field "$restored" active all "bottom navigation restored state"
+    must_contain "$final_stats" "power:1" "power view was recreated"
+    expect_field "$final_grid" delegates 15 "application grid was not restored"
+
+    echo "$bottom"
+    echo "$status"
+    echo "$final_stats"
+    echo "LAUNCHER_BOTTOM_POWER_OK"
+}
+
+inner_bottom_nav_visual() {
+    artifacts="$root/docs/evidence/task-20261130-launcher-redesign-phase6a/criteria/crit-bottom-visual/artifacts"
+    mkdir -p "$artifacts"
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    capture_screen "$artifacts/baseline.png"
+    launch_qs "$stage/config.yaml"
+
+    capture_screen "$artifacts/hidden.png"
+    expect "$(call show)" shown "bottom visual show"
+    wait_for_call_field_min delegates 15 100 grid
+    sleep 0.4
+
+    layout=$(call layout)
+    bottom=$(call bottom)
+    grid=$(call grid)
+    capture_screen "$artifacts/visible.png"
+    {
+        echo "head=$(git -C "$root" rev-parse HEAD)"
+        echo "layout=$layout"
+        echo "bottom=$bottom"
+        echo "grid=$grid"
+        echo "status=$(call status)"
+    } > "$artifacts/runtime.log"
+
+    expect_field "$layout" card 760x540 "bottom visual card"
+    expect_field "$layout" navActive all "bottom visual active view"
+    expect_field "$bottom" active all "bottom report active view"
+    expect_field "$bottom" buttonWidth 144 "bottom visual button width"
+    assert_layout_health "$layout"
+    must_contain "$grid" 'selectedTile=' "bottom visual has no selected application"
+
+    python3 - "$artifacts/baseline.png" "$artifacts/hidden.png" "$artifacts/visible.png" "$bottom" "$layout" <<'PY'
+import subprocess
+import sys
+
+baseline, hidden, visible, bottom, layout = sys.argv[1:6]
+
+
+def value(report, key):
+    for token in report.split():
+        if token.startswith(key + "="):
+            return token.split("=", 1)[1]
+    return None
+
+
+accent = value(bottom, "accent")
+margin = value(bottom, "margin")
+spacing = value(bottom, "spacing")
+button_width = value(bottom, "buttonWidth")
+surface_opacity = value(bottom, "activeSurfaceOpacity")
+panel_background = value(layout, "bg")
+padding = value(layout, "padding")
+bottom_top = value(layout, "bottomTop")
+bottom_bottom = value(layout, "bottomBottom")
+for name, val in (("accent", accent), ("margin", margin), ("spacing", spacing),
+                  ("buttonWidth", button_width), ("surfaceOpacity", surface_opacity),
+                  ("bg", panel_background), ("padding", padding),
+                  ("bottomTop", bottom_top), ("bottomBottom", bottom_bottom)):
+    if val is None:
+        raise SystemExit(f"missing {name} in diagnostics")
+if not accent.startswith("#") or len(accent) != 7:
+    raise SystemExit(f"invalid accent colour: {accent}")
+if not panel_background.startswith("#") or len(panel_background) != 7:
+    raise SystemExit(f"invalid background colour: {panel_background}")
+accent_rgb = tuple(int(accent[i:i + 2], 16) for i in (1, 3, 5))
+background_rgb = tuple(int(panel_background[i:i + 2], 16) for i in (1, 3, 5))
+alpha = float(surface_opacity)
+if not 0 < alpha < 1:
+    raise SystemExit(f"invalid active surface opacity: {surface_opacity}")
+target = tuple(round(background_rgb[i] * (1 - alpha) + accent_rgb[i] * alpha)
+               for i in range(3))
+width, screen_height = 1366, 768
+
+
+def pixels(path):
+    return subprocess.check_output(["magick", path, "-depth", "8", "rgb:-"])
+
+
+def colour(raw, x, y):
+    index = (y * width + x) * 3
+    return raw[index], raw[index + 1], raw[index + 2]
+
+
+def panel_bounds(raw):
+    def near(x, y):
+        r, g, b = colour(raw, x, y)
+        return 20 <= r <= 30 and 23 <= g <= 32 and 28 <= b <= 38
+
+    rows = [y for y in range(screen_height)
+            if sum(near(x, y) for x in range(200, 1200)) > 700]
+    if not rows:
+        raise SystemExit("no launcher panel found in the captured screenshot")
+    top, bottom_edge = min(rows), max(rows)
+    cols = [x for x in range(width)
+            if sum(near(x, y) for y in range(top, bottom_edge + 1)) > 400]
+    if not cols:
+        raise SystemExit("no launcher panel columns found")
+    return min(cols), max(cols), top, bottom_edge
+
+
+visible_raw = pixels(visible)
+hidden_raw = pixels(hidden)
+baseline_raw = pixels(baseline)
+left, right, top, panel_bottom = panel_bounds(visible_raw)
+region_top = top + int(bottom_top) + 2
+region_bottom = min(top + int(bottom_bottom) - 2, screen_height - 1)
+active_left = left + int(padding) + int(margin)
+active_right = active_left + int(button_width)
+idle_left = active_right + int(spacing)
+
+
+def surface_points(raw, x0, x1, count_only=False):
+    points = []
+    for y in range(region_top, region_bottom):
+        for x in range(x0, x1):
+            r, g, b = colour(raw, x, y)
+            if abs(r - target[0]) <= 4 and abs(g - target[1]) <= 4 \
+                    and abs(b - target[2]) <= 4:
+                points.append(1 if count_only else (x, y))
+    return len(points) if count_only else points
+
+
+def changed_points(raw_a, raw_b):
+    count = 0
+    for y in range(region_top, region_bottom):
+        for x in range(active_left, active_right):
+            index = (y * width + x) * 3
+            if sum(abs(raw_a[index + channel] - raw_b[index + channel])
+                   for channel in range(3)) > 6:
+                count += 1
+    return count
+
+
+active_points = surface_points(visible_raw, active_left, active_right)
+hidden_count = changed_points(hidden_raw, baseline_raw)
+idle_count = surface_points(visible_raw, idle_left, right - int(padding) - int(margin), True)
+if len(active_points) < 30:
+    raise SystemExit(f"active navigation surface is not visible: {len(active_points)} pixels")
+if hidden_count > 10:
+    raise SystemExit(f"hidden launcher changed the screen: {hidden_count} pixels")
+if idle_count > 10:
+    raise SystemExit(f"active surface pixels present on idle navigation: {idle_count}")
+xs = [x for x, _ in active_points]
+ys = [y for _, y in active_points]
+if min(xs) < active_left - 2 or max(xs) > active_right + 2:
+    raise SystemExit(
+        f"active surface escaped its button: {min(xs)}..{max(xs)} outside "
+        f"{active_left}..{active_right}"
+    )
+print(f"accent={accent} surface={target} pixels={len(active_points)} "
+      f"hidden={hidden_count} idle={idle_count} "
+      f"bbox={min(xs)}..{max(xs)}x{min(ys)}..{max(ys)} button={button_width}")
+PY
+
+    echo "$layout"
+    echo "$bottom"
+    echo "LAUNCHER_BOTTOM_NAV_VISUAL_OK"
+}
+
+inner_keyboard_axis() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '
+        .appearance["icon-size"] = 52
+        | .content.columns = 3
+        | .content.rows = 2
+    ' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "keyboard axis show"
+    wait_for_call_field_min entries 30 100 grid
+    wait_for_call_field_eq delegates 6 100 grid
+
+    call select 0 >/dev/null
+    expect "$(call key Right)" "selected=1" "Right moves one column"
+    expect "$(call key Right)" "selected=2" "Right reaches the last column"
+    expect "$(call key Right)" "selected=2" "Right clamps at the row edge"
+    expect "$(call key Left)" "selected=1" "Left moves one column back"
+    expect "$(call key Left)" "selected=0" "Left reaches the first column"
+    expect "$(call key Left)" "selected=0" "Left clamps at the row edge"
+
+    expect "$(call key Down)" "selected=3" "Down moves one row"
+    expect "$(call key Down)" "selected=6" "Down crosses the viewport edge"
+    wait_for_call_field_eq page 6 100 grid
+    paged=$(call grid)
+    expect_field "$paged" firstIndex 6 "next page starts at the first unseen entry"
+    expect_field "$paged" selected 6 "selected entry after paging"
+    expect "$(call key Up)" "selected=3" "Up returns to the previous row"
+    wait_for_call_field_eq page 0 100 grid
+
+    expect "$(call setDryRun true)" "dryRun=true" "keyboard launch dry run"
+    before_launch=$(call grid)
+    tile=$(printf '%s\n' "$before_launch" | grep -o 'selectedTile=index=[0-9]* name=Test App [0-9]*' || true)
+    [ -n "$tile" ] || fail "no selected tile before launch: $before_launch"
+    number=${tile##*Test App }
+    expected=$(printf 'theos-test-%03d' "$number")
+    launched=$(call key Return)
+    echo "expected=$expected launched=$launched"
+    must_contain "$launched" "dry-run:" "Enter did not launch the selection"
+    must_contain "$launched" "$expected" "Enter launched the wrong result"
+
+    echo "$paged"
+    echo "$launched"
+    echo "$(call grid)"
+    echo "LAUNCHER_KEYBOARD_AXIS_OK"
+}
+
+inner_keyboard_escape() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "keyboard escape show"
+    wait_for_call_field_min delegates 15 100 grid
+    wait_for_call_field_eq focused true 100 search
+
+    expect "$(call query theos-test-002)" accepted "escape query"
+    wait_for_call_text "results=1" 100 status
+    escaped=$(call key Escape)
+    expect "$escaped" "search-escaped" "Escape did not escape the focused search"
+    visible=$(call status)
+    search=$(call search)
+    expect_field "$visible" visible true "launcher stayed visible after escaping search"
+    expect_field "$visible" query - "query was not cleared"
+    expect_field "$search" focused false "search was not blurred"
+    expect "$(call key Escape)" hidden "second Escape exits"
+
+    expect "$(call show)" shown "focusless show"
+    expect "$(call blur)" blurred "blur search for exit test"
+    wait_for_call_field_eq focused false 100 search
+    expect "$(call key Escape)" hidden "Escape exits without search focus"
+
+    echo "$escaped"
+    echo "$visible"
+    echo "$search"
+    echo "LAUNCHER_KEYBOARD_ESCAPE_OK"
+}
+
+inner_keyboard_wheel() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '
+        .appearance["icon-size"] = 52
+        | .content.columns = 3
+        | .content.rows = 2
+    ' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "keyboard wheel show"
+    wait_for_call_field_min entries 30 100 grid
+    wait_for_call_field_eq delegates 6 100 grid
+
+    expect "$(call wheel 0 120 false)" "selected=3" "wheel down moves one row"
+    expect "$(call wheel 0 -120 false)" "selected=0" "wheel up moves one row"
+    expect "$(call wheel 120 0 true)" "selected=1" "Shift wheel moves right"
+    expect "$(call wheel -120 0 true)" "selected=0" "Shift wheel moves left"
+    expect "$(call wheel 120 0 false)" "selected=1" "horizontal wheel delta moves right"
+
+    call select 5 >/dev/null
+    expect "$(call wheel 0 120 false)" "selected=8" "wheel crosses the page boundary"
+    wait_for_call_field_eq page 6 100 grid
+    paged=$(call grid)
+    expect_field "$paged" firstIndex 6 "wheel paging has no duplicate tail"
+    expect_field "$paged" page 6 "wheel page offset"
+    expect_field "$paged" selected 8 "wheel selected entry after paging"
+
+    expect "$(call wheel 0 -120 false)" "selected=5" "wheel returns across the boundary"
+    wait_for_call_field_eq page 0 100 grid
+    returned=$(call grid)
+    expect_field "$returned" firstIndex 0 "reverse wheel paging has no duplicate tail"
+
+    echo "$paged"
+    echo "$returned"
+    echo "LAUNCHER_KEYBOARD_WHEEL_OK"
+}
+
+inner_animation_results() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call setAnimationDuration 600)" "animationDuration=600" "animation duration override"
+    expect "$(call show)" shown "animation results show"
+    wait_for_call_field_min entries 30 100 grid
+    wait_for_call_text "resultsActive=false" 30 animation
+
+    expect "$(call query theos-test-002)" accepted "animation results query"
+    active=$(wait_for_call_text_capture "resultsActive=true" 30 animation)
+    must_contain "$active" "duration=600" "unexpected animation duration"
+    must_contain "$active" "resultsActive=true" "query did not start the result animation"
+    wait_for_call_text "resultsActive=false" 30 animation
+    wait_for_call_text "results=1" 100 status
+
+    expect "$(call view favorites)" favorites "animation results view switch"
+    active_view=$(wait_for_call_text_capture "resultsActive=true" 30 animation)
+    must_contain "$active_view" "resultsActive=true" "view switch did not animate"
+    wait_for_call_text "resultsActive=false" 30 animation
+    settled=$(call animation)
+    must_contain "$settled" "exitActive=false" "result switch started an exit animation"
+    sleep 0.3
+    expect "$(call animation)" "$settled" "animation kept changing while idle"
+    expect "$(call setAnimationDuration 180)" "animationDuration=180" "restore animation duration"
+
+    echo "$active"
+    echo "$active_view"
+    echo "$settled"
+    echo "LAUNCHER_ANIMATION_RESULTS_OK"
+}
+
+inner_animation_exit() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call setAnimationDuration 600)" "animationDuration=600" "animation duration override"
+    expect "$(call show)" shown "animation exit show"
+    wait_for_call_field_min entries 30 100 grid
+
+    expect "$(call key Escape)" hidden "Escape starts the exit transition"
+    moving=$(wait_for_call_text_capture "exitActive=true" 30 animation)
+    must_contain "$moving" "visible=false" "logical visibility changed before exit animation"
+    must_contain "$moving" "exitActive=true" "exit animation did not start"
+    must_contain "$moving" "windowVisible=true" "window unmapped before the exit animation finished"
+    opacity=$(printf '%s\n' "$moving" | sed -n 's/.* cardOpacity=\([0-9.]*\).*/\1/p')
+    [ -n "$opacity" ] || fail "no card opacity in animation report: $moving"
+    python3 - "$opacity" <<'PY'
+import sys
+value = float(sys.argv[1])
+if not 0 < value < 1:
+    raise SystemExit(f"card opacity is not mid-transition: {value}")
+PY
+
+    wait_for_call_text "windowVisible=false" 30 probe
+    wait_for_call_text "exitActive=false" 30 animation
+    finished=$(call animation)
+    must_contain "$finished" "cardOpacity=1.00" "card opacity was not reset after exit"
+    expect "$(call timers)" "active=false" "exit animation left a timer running"
+
+    expect "$(call show)" shown "show after exit fade"
+    expect "$(call hide)" hidden "hide during rapid toggle"
+    expect "$(call show)" shown "show cancels exit fade"
+    rapid=$(call animation)
+    must_contain "$rapid" "exitActive=false" "rapid show did not cancel the exit fade"
+    must_contain "$rapid" "cardOpacity=1.00" "rapid show did not restore card opacity"
+    must_contain "$rapid" "windowVisible=true" "rapid show did not keep the window mapped"
+
+    expect "$(call setDryRun true)" "dryRun=true" "animation launch dry run"
+    call select 0 >/dev/null
+    launched=$(call key Return)
+    must_contain "$launched" "dry-run:" "launch did not use dry run"
+    launch_moving=$(wait_for_call_text_capture "exitActive=true" 30 animation)
+    must_contain "$launch_moving" "visible=false" "launch hid before the exit transition"
+    wait_for_call_text "windowVisible=false" 30 probe
+    expect "$(call setAnimationDuration 180)" "animationDuration=180" "restore animation duration"
+
+    echo "$moving"
+    echo "$finished"
+    echo "$launch_moving"
+    echo "LAUNCHER_ANIMATION_EXIT_OK"
+}
+
+inner_visual_language() {
+    write_visual_config "$stage/config.yaml"
+    yq -i '.appearance["icon-size"] = 52' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+
+    expect "$(call show)" shown "visual language show"
+    wait_for_call_field_min delegates 15 100 grid
+
+    config=$(call config)
+    search=$(call search)
+    grid=$(call grid)
+    bottom=$(call bottom)
+    layout=$(call layout)
+
+    must_contain "$config" "font=FiraCode Nerd Font" "config font token"
+    expect_field "$config" idleOpacity 0.06 "config idle opacity token"
+    expect_field "$config" hoverOpacity 0.12 "config hover opacity token"
+    expect_field "$config" selectedOpacity 0.18 "config selected opacity token"
+    expect_field "$config" dividerOpacity 0.55 "config divider opacity token"
+    expect_field "$config" navGap 7 "config navigation gap token"
+    expect_field "$config" navRadius 10 "config navigation radius token"
+    expect_field "$config" navHeight 31 "config navigation height token"
+    expect_field "$config" navMargin 10 "config navigation margin token"
+    expect_field "$config" focusBar 24x2 "config focus bar token"
+    must_contain "$config" "tileIdle=#61262b36" "config idle tile surface token"
+    must_contain "$config" "tileHover=#8c3d424f" "config hover tile surface token"
+
+    must_contain "$search" "font=FiraCode Nerd Font" "search font does not match the token"
+    expect_field "$search" size 16 "search size does not match the token"
+    expect_field "$search" radius 16 "search radius scale"
+    must_contain "$grid" "tileRadius=12" "grid tile radius does not match the token scale"
+    must_contain "$grid" "baseSurface=#61262b36" "grid idle surface does not match the token"
+    must_contain "$grid" "hoverSurface=#8c3d424f" "grid hover surface does not match the token"
+    must_contain "$grid" "focusBar=0.7" "grid focus bar does not match the token"
+    must_contain "$bottom" ",radius=10," "navigation radius does not match the token"
+    must_contain "$bottom" ",iconSize=16," "navigation icon size does not match the token"
+    must_contain "$bottom" "surface=#7fc8ff" "active navigation surface does not use the accent token"
+    must_contain "$bottom" ",surfaceOpacity=0.18," "navigation selection opacity does not match the token"
+    expect_field "$layout" navSpacing 7 "layout navigation spacing does not match the token"
+    expect_field "$layout" navHeight 31 "layout navigation height does not match the token"
+    expect_field "$layout" separators true "launcher dividers are missing"
+
+    echo "$config"
+    echo "$search"
+    echo "$grid"
+    echo "$bottom"
+    echo "LAUNCHER_VISUAL_LANGUAGE_OK"
+}
+
+inner_phase8_manual() {
+    write_phase8_config "$stage/config.yaml" initial
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+    phase8_prepare_visible_state
+    phase8_snapshot_state before
+    initial=$(phase8_check_widgets initial)
+
+    yq -i '.visual["animation-duration"] = 260
+        | .visual["results-fade-from"] = 0.46
+        | .visual["tile-fade-from"] = 0.34
+        | .visual["tile-selected-opacity"] = 0.19
+        | .visual["input-surface-opacity"] = 0.87
+        | .visual["muted-opacity"] = 0.49
+        | .visual["subtle-opacity"] = 0.56
+        | .visual["idle-opacity"] = 0.07
+        | .visual["hover-opacity"] = 0.14
+        | .visual["selected-opacity"] = 0.24
+        | .visual["focus-ring-opacity"] = 0.34
+        | .visual["glyph-idle-opacity"] = 0.68
+        | .visual["inactive-glyph-opacity"] = 0.81
+        | .visual["divider-opacity"] = 0.61
+        | .visual["focus-bar-opacity"] = 0.73
+        | .visual["blur-strength"] = 0.41
+        | .visual["tile-idle-surface"] = "#22334455"
+        | .visual["tile-hover-surface"] = "#66778899"
+        | .visual["tile-idle-border"] = "#aabbccdd"
+        | .visual["power-surface"] = "#20304050"
+        | .visual["focus-border-width"] = 3
+        | .visual["focus-bar-width"] = 34
+        | .visual["focus-bar-height"] = 4
+        | .visual["name-gap"] = 12
+        | .visual["section-gap"] = 14
+        | .visual["section-spacing"] = 16
+        | .visual["grid-heading-gap"] = 10
+        | .visual["nav-area-height"] = 48
+        | .visual["result-label-width"] = 120
+        | .visual["nav-icon-gap"] = 11
+        | .visual["search-glyph-size"] = 24
+        | .visual["search-text-gap"] = 14
+        | .visual["search-font-offset"] = 5
+        | .visual["heading-font-offset"] = 3
+        | .visual["nav-icon-offset"] = 5
+        | .visual["blur-max"] = 20
+        | .visual["power-item-height"] = 48
+        | .visual["power-item-radius"] = 12
+        | .visual["power-item-gap"] = 12
+        | .visual["power-item-inset"] = 44
+        | .visual["power-item-padding"] = 18' "$stage/config.yaml"
+    wait_for_call_text "animation=260" 100 config
+    changed=$(phase8_check_widgets changed)
+    phase8_snapshot_state after
+    preserved=$(phase8_assert_state_preserved)
+
+    must_not_contain "$(cat "$stage/qs.log")" "theosctl watch config.launcher" \
+        "manual visual reload started a sessiond watch"
+
+    echo "$initial"
+    echo "$changed"
+    echo "$preserved"
+    echo "LAUNCHER_PHASE8_MANUAL_OK"
+}
+
+inner_phase8_sessiond() {
+    write_sessiond_selector "$stage/config.yaml"
+    yq -i '.visual["animation-duration"] = 999
+        | .visual["tile-idle-surface"] = "#000000"' "$stage/config.yaml"
+    generate_apps "$stage/data/applications" 30
+    start_phase8_sessiond
+    launch_qs "$stage/config.yaml"
+    wait_for_call_text "status=sessiond-connected" 200 config
+    phase8_prepare_visible_state
+    phase8_snapshot_state before
+    initial=$(phase8_check_widgets initial)
+    must_not_contain "$initial" "#000000" "local visual value leaked into sessiond mode"
+
+    phase8_changed_writes
+    wait_for_call_text "animation=260" 200 config
+    changed=$(phase8_check_widgets changed)
+    phase8_snapshot_state after
+    preserved=$(phase8_assert_state_preserved)
+
+    canonical=$(theosctl get config.launcher.animation_duration --json)
+    must_contain "$canonical" '"value":260' "canonical animation value was not durable"
+
+    echo "$initial"
+    echo "$changed"
+    echo "$preserved"
+    echo "$canonical"
+    echo "LAUNCHER_PHASE8_SESSIOND_OK"
+}
+
+inner_phase8_invalid() {
+    write_phase8_config "$stage/config.yaml" initial
+    generate_apps "$stage/data/applications" 30
+    launch_qs "$stage/config.yaml"
+    phase8_prepare_visible_state
+    phase8_snapshot_state before
+    initial=$(phase8_check_widgets initial)
+
+    yq -i '.visual["animation-duration"] = 999999
+        | .visual["idle-opacity"] = 2
+        | .visual["nav-area-height"] = 4
+        | .visual["tile-idle-surface"] = 12345' "$stage/config.yaml"
+    wait_for_call_text "animation=180" 100 config
+    invalid=$(phase8_check_widgets invalid)
+    expect_field "$(call config)" status manual "manual status after invalid values"
+    phase8_snapshot_state after
+    preserved=$(phase8_assert_state_preserved)
+
+    echo "$initial"
+    echo "$invalid"
+    echo "$preserved"
+    echo "LAUNCHER_PHASE8_INVALID_MANUAL_OK"
+
+    stop_qs
+    write_sessiond_selector "$stage/config.yaml"
+    start_phase8_sessiond
+    launch_qs "$stage/config.yaml"
+    wait_for_call_text "status=sessiond-connected" 200 config
+    phase8_prepare_visible_state
+    phase8_snapshot_state before
+    initial=$(phase8_check_widgets initial)
+
+    phase8_expect_set_failure animation_duration int:999999
+    phase8_expect_set_failure idle_opacity float:2
+    phase8_expect_set_failure nav_area_height int:4
+    long_surface=$(python3 -c 'print("a" * 65)')
+    phase8_expect_set_failure tile_idle_surface "string:$long_surface"
+    invalid=$(phase8_check_widgets initial)
+    expect_field "$(call config)" status sessiond-connected \
+        "sessiond status after invalid writes"
+    phase8_snapshot_state after
+    preserved=$(phase8_assert_state_preserved)
+
+    canonical=$(theosctl get config.launcher.animation_duration --json)
+    must_contain "$canonical" '"value":220' \
+        "canonical animation changed after rejected write"
+
+    echo "$initial"
+    echo "$invalid"
+    echo "$preserved"
+    echo "$canonical"
+    echo "LAUNCHER_PHASE8_INVALID_OK"
+}
+
 run_private_bus() {
     inner_mode=$1
     selected_stage=$(mktemp -d "${TMPDIR:-/tmp}/theos-launcher-$inner_mode.XXXXXX")
@@ -907,7 +3455,35 @@ case "$mode" in
     mode) run_private_bus inner_mode ;;
     views) run_private_bus inner_views ;;
     failure) run_private_bus inner_failure ;;
-    inner_core|inner_visibility|inner_latency|inner_idle|inner_catalog|inner_interaction|inner_manual|inner_sessiond|inner_mode|inner_views|inner_failure)
+    layout) run_private_bus inner_layout ;;
+    visual-config) run_private_bus inner_visual_config ;;
+    visual-sessiond) run_private_bus inner_visual_sessiond ;;
+    visual) run_private_bus inner_visual ;;
+    search) run_private_bus inner_search ;;
+    search-config) run_private_bus inner_search_config ;;
+    search-sessiond) run_private_bus inner_search_sessiond ;;
+    search-visual) run_private_bus inner_search_visual ;;
+    grid) run_private_bus inner_grid ;;
+    grid-lazy) run_private_bus inner_grid_lazy ;;
+    grid-visual) run_private_bus inner_grid_visual ;;
+    layout-rows) run_private_bus inner_layout_rows ;;
+    layout-metrics) run_private_bus inner_layout_metrics ;;
+    layout-bounds) run_private_bus inner_layout_bounds ;;
+    layout-lazy) run_private_bus inner_layout_lazy ;;
+    layout-visual) run_private_bus inner_layout_visual ;;
+    bottom-nav) run_private_bus inner_bottom_nav ;;
+    bottom-nav-power) run_private_bus inner_bottom_nav_power ;;
+    bottom-nav-visual) run_private_bus inner_bottom_nav_visual ;;
+    keyboard-axis) run_private_bus inner_keyboard_axis ;;
+    keyboard-escape) run_private_bus inner_keyboard_escape ;;
+    keyboard-wheel) run_private_bus inner_keyboard_wheel ;;
+    animation-results) run_private_bus inner_animation_results ;;
+    animation-exit) run_private_bus inner_animation_exit ;;
+    visual-language) run_private_bus inner_visual_language ;;
+    phase8-manual) run_private_bus inner_phase8_manual ;;
+    phase8-sessiond) run_private_bus inner_phase8_sessiond ;;
+    phase8-invalid) run_private_bus inner_phase8_invalid ;;
+    inner_core|inner_visibility|inner_latency|inner_idle|inner_catalog|inner_interaction|inner_manual|inner_sessiond|inner_mode|inner_views|inner_failure|inner_layout|inner_visual_config|inner_visual_sessiond|inner_visual|inner_search|inner_search_config|inner_search_sessiond|inner_search_visual|inner_grid|inner_grid_lazy|inner_grid_visual|inner_layout_rows|inner_layout_metrics|inner_layout_bounds|inner_layout_lazy|inner_layout_visual|inner_bottom_nav|inner_bottom_nav_power|inner_bottom_nav_visual|inner_keyboard_axis|inner_keyboard_escape|inner_keyboard_wheel|inner_animation_results|inner_animation_exit|inner_visual_language|inner_phase8_manual|inner_phase8_sessiond|inner_phase8_invalid)
         [ -n "$stage" ] || fail "internal mode requires a stage directory"
         trap cleanup_inner EXIT HUP INT TERM
         "$mode"

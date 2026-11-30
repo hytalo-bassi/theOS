@@ -12,12 +12,12 @@ Item {
     Text {
         id: heading
         anchors.left: parent.left
-        anchors.leftMargin: 18
+        anchors.leftMargin: Config.sectionGap
         anchors.top: parent.top
-        anchors.topMargin: 8
+        anchors.topMargin: Config.gridHeadingGap
         text: "Favorites"
         color: Config.accentColor
-        font.pixelSize: Config.fontSize + 1
+        font.pixelSize: Config.fontSize + Config.headingFontOffset
         font.bold: true
     }
 
@@ -25,13 +25,13 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: heading.bottom
-        anchors.topMargin: 8
+        anchors.topMargin: Config.sectionGap
         anchors.bottom: parent.bottom
         clip: true
         cacheBuffer: 0
         cellWidth: width / Config.columns
-        cellHeight: Config.iconSize + 56
+        cellHeight: Config.gridCellHeight
         model: Catalog.resultModel
-        delegate: Component { AppDelegate { entry: model.entry } }
+        delegate: Component { AppDelegate { entry: model.entry; itemIndex: index } }
     }
 }

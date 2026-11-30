@@ -11,19 +11,34 @@ Singleton {
     id: root
 
     signal focusRequested()
+    signal searchBlurRequested()
 
     property bool visible: false
+    // `rendered` keeps the single window mapped for one bounded exit fade while
+    // `visible` changes immediately, so IPC state stays deterministic.
+    property bool rendered: false
+    property real cardOpacity: 1
+    property bool transitionActive: false
     property bool contentLoaded: false
     property bool dryRun: false
+    // Verification-only: suspends the DesktopEntries watcher so a config reload
+    // comparison is not disturbed by unrelated filesystem scan bursts. It never
+    // changes catalog contents or launcher state and is restored after the check.
+    property bool catalogWatchFrozen: false
     property string view: "all"
     property string query: ""
+    property bool searchFocused: false
     property int selected: 0
+    // Selection source keeps the pointer and keyboard states visually distinct
+    // without adding another path into the shared selection state.
+    property string selectionSource: "keyboard"
     // Views are sticky once opened: each secondary component is instantiated
     // once and then kept resident, so later switches only change visibility.
     property var accessedViews: ({ all: true, favorites: false, recent: false, power: false })
 
     readonly property int selectionCount: Catalog.results.length
     readonly property bool timersActive: searchTimer.running || focusTimer.running
+        || exitAnimation.running
 
     function resetStats() {
         // Resident instance counters are deliberately preserved; they must stay
@@ -38,6 +53,7 @@ Singleton {
         Stats.launches = 0;
         Stats.lastActivationMs = 0;
         Stats.lastLaunch = "";
+        root.selectionSource = "keyboard";
         const views = {};
         for (const name of ["all", "favorites", "recent", "power"])
             views[name] = 0;
@@ -64,6 +80,12 @@ Singleton {
     function show() {
         if (root.visible)
             return "already-visible";
+        // A show during an exit fade cancels it. The card is restored to full
+        // opacity immediately, so activation never waits on an animation.
+        exitAnimation.stop();
+        root.transitionActive = false;
+        root.cardOpacity = 1;
+        root.rendered = true;
         // Record the start before the window.visible binding is evaluated;
         // bindings run before the property's change handler.
         root.activationStarted = Date.now();
@@ -82,6 +104,16 @@ Singleton {
         root.visible = false;
         searchTimer.stop();
         root.selected = 0;
+        if (root.rendered && Config.animationDuration > 0) {
+            root.cardOpacity = 1;
+            root.transitionActive = true;
+            exitAnimation.restart();
+        } else {
+            exitAnimation.stop();
+            root.transitionActive = false;
+            root.cardOpacity = 1;
+            root.rendered = false;
+        }
         return "hidden";
     }
 
@@ -90,8 +122,11 @@ Singleton {
 
     function status() {
         return "visible=" + root.visible
+            + " rendered=" + root.rendered
+            + " transition=" + root.transitionActive
             + " view=" + root.view
             + " query=" + (root.query || "-")
+            + " searchFocused=" + root.searchFocused
             + " selected=" + root.selected
             + " results=" + root.selectionCount
             + " content=" + root.contentLoaded
@@ -138,8 +173,9 @@ Singleton {
         return "accepted";
     }
 
-    function select(index) {
+    function select(index, source) {
         const count = root.selectionCount;
+        root.selectionSource = source === "pointer" ? "pointer" : "keyboard";
         if (count === 0) {
             root.selected = 0;
             return 0;
@@ -149,6 +185,62 @@ Singleton {
     }
 
     function move(delta) { return root.select(root.selected + delta); }
+
+    // Horizontal arrows stay inside the current row. They clamp at the row
+    // edge instead of wrapping into an unrelated row.
+    function moveHorizontal(delta: int): int {
+        const count = root.selectionCount;
+        if (count === 0)
+            return 0;
+        const columns = Math.max(1, Config.effectiveColumns);
+        const row = Math.floor(root.selected / columns);
+        const column = root.selected % columns;
+        const nextColumn = column + delta;
+        if (nextColumn < 0 || nextColumn >= columns)
+            return root.selected;
+        const next = Math.min(count - 1, row * columns + nextColumn);
+        return root.select(next);
+    }
+
+    // Vertical arrows move one full row. The bounded grid pages by full
+    // viewport, so crossing the boundary starts with the first unseen entry.
+    function moveVertical(delta: int): int {
+        const count = root.selectionCount;
+        if (count === 0)
+            return 0;
+        const columns = Math.max(1, Config.effectiveColumns);
+        const next = root.selected + delta * columns;
+        if (next < 0 || next >= count)
+            return root.selected;
+        return root.select(next);
+    }
+
+    function escapeSearch(): string {
+        if (root.query !== "")
+            root.setQuery("");
+        root.searchFocused = false;
+        root.searchBlurRequested();
+        return "search-escaped";
+    }
+
+    // Mouse and trackpad wheel events use the same selection state as keys.
+    // Vertical deltas move rows; Shift or a horizontal delta moves columns.
+    function wheel(deltaX: real, deltaY: real, horizontal: bool): string {
+        if (!root.visible)
+            return "not-visible";
+        const dx = Number.isFinite(deltaX) ? deltaX : 0;
+        const dy = Number.isFinite(deltaY) ? deltaY : 0;
+        const useHorizontal = horizontal || Math.abs(dx) > Math.abs(dy);
+        if (useHorizontal) {
+            const axis = Math.abs(dx) > 0 ? dx : dy;
+            if (axis === 0)
+                return "selected=" + root.selected;
+            return "selected=" + root.moveHorizontal(axis > 0 ? 1 : -1);
+        }
+        if (dy === 0)
+            return "selected=" + root.selected;
+        return "selected=" + root.moveVertical(dy > 0 ? 1 : -1);
+    }
 
     function launchSelected() {
         if (!root.visible || root.selectionCount === 0)
@@ -195,14 +287,18 @@ Singleton {
             return "not-visible";
         switch (String(key)) {
         case "Escape":
+            if (root.searchFocused && root.query !== "")
+                return root.escapeSearch();
             root.hide();
             return "hidden";
         case "Down":
-        case "Right":
-            return "selected=" + root.move(1);
+            return "selected=" + root.moveVertical(1);
         case "Up":
+            return "selected=" + root.moveVertical(-1);
+        case "Right":
+            return "selected=" + root.moveHorizontal(1);
         case "Left":
-            return "selected=" + root.move(-1);
+            return "selected=" + root.moveHorizontal(-1);
         case "PageDown":
             return "selected=" + root.move(Config.columns * 2);
         case "PageUp":
@@ -235,6 +331,23 @@ Singleton {
         interval: 0
         repeat: false
         onTriggered: root.focusRequested()
+    }
+
+    // One-shot popup exit. The window stays mapped only until this finishes;
+    // no repeating animation or idle timer is introduced.
+    NumberAnimation {
+        id: exitAnimation
+        target: root
+        property: "cardOpacity"
+        from: 1
+        to: 0
+        duration: Config.animationDuration
+        easing.type: Easing.OutQuad
+        onFinished: {
+            root.rendered = false;
+            root.transitionActive = false;
+            root.cardOpacity = 1;
+        }
     }
 
     onVisibleChanged: {

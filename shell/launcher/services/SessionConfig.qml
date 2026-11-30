@@ -49,16 +49,73 @@ Item {
         foreground_color: "appearance.foreground-color",
         background_color: "appearance.background-color",
         corner_radius: "appearance.corner-radius",
+        border_color: "appearance.border-color",
+        border_width: "appearance.border-width",
+        panel_padding: "appearance.panel-padding",
+        search_height: "appearance.search-height",
+        font_family: "appearance.font-family",
         icon_size: "appearance.icon-size",
         font_size: "appearance.font-size",
+        grid_spacing: "appearance.grid-spacing",
+        horizontal_spacing: "appearance.horizontal-spacing",
+        vertical_spacing: "appearance.vertical-spacing",
+        cell_width: "appearance.cell-width",
+        cell_height: "appearance.cell-height",
         blur_enabled: "background.blur",
         background_opacity: "background.opacity",
+        panel_width: "window.width",
+        panel_height: "window.height",
+        panel_top_margin: "window.top-margin",
+        auto_height: "window.auto-height",
         columns: "content.columns",
+        rows: "content.rows",
+        max_visible: "content.max-visible",
         max_results: "content.max-results",
         views: "content.views",
         bottom_actions: "content.bottom-actions",
         power_enabled: "features.power",
-        power_actions: "features.power-actions"
+        power_actions: "features.power-actions",
+        animation_duration: "visual.animation-duration",
+        results_fade_from: "visual.results-fade-from",
+        tile_fade_from: "visual.tile-fade-from",
+        tile_selected_opacity: "visual.tile-selected-opacity",
+        input_surface_opacity: "visual.input-surface-opacity",
+        muted_opacity: "visual.muted-opacity",
+        subtle_opacity: "visual.subtle-opacity",
+        idle_opacity: "visual.idle-opacity",
+        hover_opacity: "visual.hover-opacity",
+        selected_opacity: "visual.selected-opacity",
+        focus_ring_opacity: "visual.focus-ring-opacity",
+        glyph_idle_opacity: "visual.glyph-idle-opacity",
+        inactive_glyph_opacity: "visual.inactive-glyph-opacity",
+        divider_opacity: "visual.divider-opacity",
+        focus_bar_opacity: "visual.focus-bar-opacity",
+        blur_strength: "visual.blur-strength",
+        tile_idle_surface: "visual.tile-idle-surface",
+        tile_hover_surface: "visual.tile-hover-surface",
+        tile_idle_border: "visual.tile-idle-border",
+        power_surface: "visual.power-surface",
+        focus_border_width: "visual.focus-border-width",
+        focus_bar_width: "visual.focus-bar-width",
+        focus_bar_height: "visual.focus-bar-height",
+        name_gap: "visual.name-gap",
+        section_gap: "visual.section-gap",
+        section_spacing: "visual.section-spacing",
+        grid_heading_gap: "visual.grid-heading-gap",
+        nav_area_height: "visual.nav-area-height",
+        result_label_width: "visual.result-label-width",
+        nav_icon_gap: "visual.nav-icon-gap",
+        search_glyph_size: "visual.search-glyph-size",
+        search_text_gap: "visual.search-text-gap",
+        search_font_offset: "visual.search-font-offset",
+        heading_font_offset: "visual.heading-font-offset",
+        nav_icon_offset: "visual.nav-icon-offset",
+        blur_max: "visual.blur-max",
+        power_item_height: "visual.power-item-height",
+        power_item_radius: "visual.power-item-radius",
+        power_item_gap: "visual.power-item-gap",
+        power_item_inset: "visual.power-item-inset",
+        power_item_padding: "visual.power-item-padding"
     })
 
     property var canonicalValues: ({})
@@ -117,27 +174,121 @@ Item {
         case "accent_color":
         case "foreground_color":
         case "background_color":
+        case "border_color":
             return typeof value === "string" && value.length > 0 && value.length <= 64;
         case "corner_radius":
             return Number.isInteger(value) && value >= 0 && value <= 64;
+        case "border_width":
+            return Number.isInteger(value) && value >= 0 && value <= 8;
+        case "panel_padding":
+            return Number.isInteger(value) && value >= 8 && value <= 48;
+        case "search_height":
+            return Number.isInteger(value) && value >= 32 && value <= 96;
+        case "font_family":
+            return typeof value === "string" && value.length > 0 && value.length <= 64;
+        case "panel_width":
+            return Number.isInteger(value) && value >= 480 && value <= 1920;
+        case "panel_height":
+            return Number.isInteger(value) && value >= 360 && value <= 1080;
+        case "panel_top_margin":
+            return Number.isInteger(value) && value >= 0 && value <= 400;
         case "icon_size":
             return Number.isInteger(value) && value >= 16 && value <= 128;
         case "font_size":
             return Number.isInteger(value) && value >= 1 && value <= 72;
+        case "grid_spacing":
+            return Number.isInteger(value) && value >= 0 && value <= 32;
+        case "horizontal_spacing":
+        case "vertical_spacing":
+            // Zero means inherit grid_spacing.
+            return Number.isInteger(value) && value >= 0 && value <= 32;
+        case "cell_width":
+        case "cell_height":
+            // Zero means derive the dimension from the panel and icon metrics.
+            return Number.isInteger(value) && value >= 0 && value <= 512;
         case "blur_enabled":
         case "power_enabled":
+        case "auto_height":
             return typeof value === "boolean";
         case "background_opacity":
             return typeof value === "number" && Number.isFinite(value)
                 && value >= 0.1 && value <= 1.0;
         case "columns":
             return Number.isInteger(value) && value >= 2 && value <= 12;
+        case "rows":
+            return Number.isInteger(value) && value >= 1 && value <= 8;
+        case "max_visible":
+            // Zero means rows * columns.
+            return Number.isInteger(value) && value >= 0 && value <= 500;
         case "max_results":
             return Number.isInteger(value) && value >= 1 && value <= 500;
         case "views":
         case "bottom_actions":
         case "power_actions":
             return isStringArray(value, 16);
+        case "animation_duration":
+            return Number.isInteger(value) && value >= 0 && value <= 2000;
+        case "results_fade_from":
+        case "tile_fade_from":
+        case "tile_selected_opacity":
+        case "muted_opacity":
+        case "subtle_opacity":
+        case "idle_opacity":
+        case "hover_opacity":
+        case "selected_opacity":
+        case "focus_ring_opacity":
+        case "glyph_idle_opacity":
+        case "inactive_glyph_opacity":
+        case "divider_opacity":
+        case "focus_bar_opacity":
+        case "blur_strength":
+            return typeof value === "number" && Number.isFinite(value)
+                && value >= 0 && value <= 1;
+        case "input_surface_opacity":
+            return typeof value === "number" && Number.isFinite(value)
+                && value >= 0.1 && value <= 1;
+        case "tile_idle_surface":
+        case "tile_hover_surface":
+        case "tile_idle_border":
+        case "power_surface":
+            return typeof value === "string" && value.length > 0 && value.length <= 64;
+        case "focus_border_width":
+            return Number.isInteger(value) && value >= 0 && value <= 8;
+        case "focus_bar_width":
+            return Number.isInteger(value) && value >= 0 && value <= 128;
+        case "focus_bar_height":
+            return Number.isInteger(value) && value >= 0 && value <= 16;
+        case "name_gap":
+        case "section_gap":
+        case "grid_heading_gap":
+        case "nav_icon_gap":
+            return Number.isInteger(value) && value >= 0 && value <= 32;
+        case "section_spacing":
+            return Number.isInteger(value) && value >= 0 && value <= 48;
+        case "nav_area_height":
+            return Number.isInteger(value) && value >= 24 && value <= 96;
+        case "result_label_width":
+            return Number.isInteger(value) && value >= 32 && value <= 256;
+        case "search_glyph_size":
+            return Number.isInteger(value) && value >= 8 && value <= 48;
+        case "search_text_gap":
+            return Number.isInteger(value) && value >= 0 && value <= 48;
+        case "search_font_offset":
+            return Number.isInteger(value) && value >= 0 && value <= 16;
+        case "heading_font_offset":
+        case "nav_icon_offset":
+            return Number.isInteger(value) && value >= 0 && value <= 8;
+        case "blur_max":
+            return Number.isInteger(value) && value >= 0 && value <= 64;
+        case "power_item_height":
+            return Number.isInteger(value) && value >= 24 && value <= 96;
+        case "power_item_radius":
+        case "power_item_gap":
+            return Number.isInteger(value) && value >= 0 && value <= 32;
+        case "power_item_inset":
+            return Number.isInteger(value) && value >= 0 && value <= 128;
+        case "power_item_padding":
+            return Number.isInteger(value) && value >= 0 && value <= 48;
         default:
             return false;
         }

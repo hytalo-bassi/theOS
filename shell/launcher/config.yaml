@@ -10,17 +10,40 @@ configuration:
 appearance:
   accent-color: "#7fc8ff"
   foreground-color: "#cccccc"
-  background-color: "#16181c"
-  corner-radius: 14
-  icon-size: 44
+  background-color: "#181b22"
+  corner-radius: 20
+  border-color: "#2f3642"
+  border-width: 1
+  panel-padding: 20
+  search-height: 52
+  font-family: "FiraCode Nerd Font"
+  icon-size: 52
   font-size: 13
+  # Base gap between tile edges. Axis values of 0 inherit this value.
+  grid-spacing: 5
+  horizontal-spacing: 0
+  vertical-spacing: 0
+  # Cell dimensions are caps; 0 derives them from panel size and icon metrics.
+  cell-width: 0
+  cell-height: 0
 
 background:
   blur: false
-  opacity: 0.94
+  opacity: 0.92
+
+window:
+  width: 760
+  # Base height for the default three rows. With auto-height enabled, the
+  # launcher adds one cell height for each extra configured row.
+  height: 540
+  top-margin: 96
+  auto-height: true
 
 content:
   columns: 5
+  rows: 3
+  # 0 derives the viewport cap from rows * columns.
+  max-visible: 0
   max-results: 60
   views: [all, favorites, recent, power]
   bottom-actions: [all, favorites, recent, power]
@@ -28,3 +51,48 @@ content:
 features:
   power: true
   power-actions: [lock, logout, suspend, reboot, shutdown]
+
+# Visual tokens. Mirrors the declared config.launcher.* keys and defaults in
+# sessiond/schemas/config.launcher.json. Manual mode hot-reloads this block.
+visual:
+  animation-duration: 180
+  results-fade-from: 0.55
+  tile-fade-from: 0.35
+  tile-selected-opacity: 0.14
+  input-surface-opacity: 0.92
+  muted-opacity: 0.55
+  subtle-opacity: 0.6
+  idle-opacity: 0.06
+  hover-opacity: 0.12
+  selected-opacity: 0.18
+  focus-ring-opacity: 0.3
+  glyph-idle-opacity: 0.7
+  inactive-glyph-opacity: 0.88
+  divider-opacity: 0.55
+  focus-bar-opacity: 0.7
+  blur-strength: 0.35
+  tile-idle-surface: "#61262b36"
+  tile-hover-surface: "#8c3d424f"
+  tile-idle-border: "#1fffffff"
+  power-surface: "#bf33363d"
+  focus-border-width: 1
+  focus-bar-width: 24
+  focus-bar-height: 2
+  name-gap: 8
+  section-gap: 8
+  section-spacing: 10
+  grid-heading-gap: 6
+  nav-area-height: 40
+  result-label-width: 96
+  nav-icon-gap: 6
+  search-glyph-size: 18
+  search-text-gap: 10
+  search-font-offset: 3
+  heading-font-offset: 1
+  nav-icon-offset: 3
+  blur-max: 12
+  power-item-height: 38
+  power-item-radius: 8
+  power-item-gap: 8
+  power-item-inset: 36
+  power-item-padding: 14

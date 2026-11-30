@@ -32,6 +32,35 @@ ShellRoot {
         function status(): string { return Controller.status(); }
         function stats(): string { return Stats.report(); }
         function config(): string { return Config.report(); }
+        function layout(): string {
+            const content = contentLoader.item ? contentLoader.item.layoutReport() : "content=false";
+            return "window=" + launcherWindow.width + "x" + launcherWindow.height
+                + " card=" + Math.round(card.width) + "x" + Math.round(card.height)
+                + " x=" + Math.round(card.x) + " y=" + Math.round(card.y)
+                + " cardBottom=" + Math.round(card.y + card.height)
+                + " configuredRows=" + Config.configuredRows
+                + " autoHeight=" + Config.autoHeight
+                + " cellHeight=" + Config.effectiveCellHeight
+                + " radius=" + card.radius
+                + " border=" + card.border.width + ":" + card.border.color
+                + " bg=" + backdrop.color
+                + " opacity=" + backdrop.opacity
+                + " blur=" + blurLoader.active
+                + " padding=" + Config.panelPadding
+                + " " + content;
+        }
+        function search(): string {
+            return contentLoader.item ? contentLoader.item.searchReport() : "content=false";
+        }
+        function grid(): string {
+            return contentLoader.item ? contentLoader.item.gridReport() : "content=false";
+        }
+        function bottom(): string {
+            return contentLoader.item ? contentLoader.item.bottomReport() : "content=false";
+        }
+        function power(): string {
+            return contentLoader.item ? contentLoader.item.powerReport() : "content=false";
+        }
         function probe(): string {
             return "core=" + Stats.coreInstances
                 + " content=" + Stats.contentInstances
@@ -39,6 +68,13 @@ ShellRoot {
                 + " windowVisible=" + launcherWindow.visible;
         }
         function key(value: string): string { return Controller.handleKey(value); }
+        function wheel(deltaX: real, deltaY: real, horizontal: bool): string {
+            return Controller.wheel(deltaX, deltaY, horizontal);
+        }
+        function blur(): string {
+            contentLoader.item?.blurInput();
+            return "blurred";
+        }
         function query(value: string): string { return Controller.setQuery(value); }
         function view(name: string): string { return Controller.setView(name); }
         function select(index: int): string { return "selected=" + Controller.select(index); }
@@ -46,6 +82,22 @@ ShellRoot {
         function setDryRun(value: bool): string {
             Controller.dryRun = value;
             return "dryRun=" + value;
+        }
+        function setAnimationDuration(value: int): string {
+            // Verification-only override: it widens the sampling window for
+            // one-shot animations without changing the production default.
+            Config.animationDurationOverride = Math.max(0, Math.min(2000, value));
+            return "animationDuration=" + Config.animationDuration;
+        }
+        function freezeCatalogWatch(): string {
+            // Verification-only: suppresses unrelated DesktopEntries scan bursts
+            // while a criterion compares lifecycle counters across a config reload.
+            Controller.catalogWatchFrozen = true;
+            return "catalogWatch=frozen";
+        }
+        function unfreezeCatalogWatch(): string {
+            Controller.catalogWatchFrozen = false;
+            return "catalogWatch=live";
         }
         function resetStats(): string { Controller.resetStats(); return "reset"; }
         function cleanup(): string { return Controller.cleanup(); }
@@ -58,19 +110,34 @@ ShellRoot {
         function timers(): string {
             return "active=" + (Controller.timersActive || focusDelivery.running);
         }
+        function animation(): string {
+            const results = contentLoader.item
+                ? contentLoader.item.animationReport() : "resultsActive=false";
+            return "duration=" + Config.animationDuration
+                + " visible=" + Controller.visible
+                + " exitActive=" + Controller.transitionActive
+                + " cardOpacity=" + Number(Controller.cardOpacity).toFixed(2)
+                + " windowVisible=" + launcherWindow.visible
+                + " " + results;
+        }
     }
 
     // ---------- the single persistent window ----------
     PanelWindow {
         id: launcherWindow
 
-        // Full-width transparent surface; the visible card is centred inside
-        // it. This avoids window recreation or geometry-dependent anchoring.
-        anchors { top: true; left: true; right: true }
-        implicitHeight: 520
+        // Full-screen transparent surface. The popup card is centred inside
+        // it and is the only input region, so the rest of the desktop stays
+        // interactive. Keeping one surface avoids window recreation when the
+        // configured panel size or position changes.
+        anchors { top: true; left: true; right: true; bottom: true }
         color: "transparent"
         exclusiveZone: 0
-        visible: Controller.visible
+        visible: Controller.rendered
+        mask: Region {
+            item: card
+            radius: Config.cornerRadius
+        }
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "launcher"
@@ -82,12 +149,18 @@ ShellRoot {
 
         Rectangle {
             id: card
-            width: Math.min(720, parent.width - 48)
-            height: 460
+            width: Math.min(Config.panelWidth, parent.width - 2 * Config.panelPadding)
+            height: Math.min(Config.panelHeight,
+                parent.height - Config.panelTopMargin - Config.panelPadding)
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            anchors.topMargin: 28
+            anchors.topMargin: Math.min(Config.panelTopMargin,
+                Math.max(0, parent.height - height - Config.panelPadding))
+            color: "transparent"
+            opacity: Controller.cardOpacity
             radius: Config.cornerRadius
+            border.width: Config.borderWidth
+            border.color: Config.borderColor
             clip: true
 
             Rectangle {
@@ -108,8 +181,8 @@ ShellRoot {
                         anchors.fill: parent
                         source: backdrop
                         blurEnabled: true
-                        blur: 0.35
-                        blurMax: 12
+                        blur: Config.blurStrength
+                        blurMax: Config.blurMax
                         autoPaddingEnabled: false
                     }
                 }

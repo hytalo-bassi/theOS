@@ -213,8 +213,20 @@ verify_criterion() {
             esac
         done
 
-        # Collect artifact paths
-        artifacts_list="$(ls "$adir" 2>/dev/null | while read -r f; do printf '%s/%s\n' "$adir" "$f"; done | tr '\n' ',' | sed 's/,$//')"
+        # Collect artifact paths as a JSON array (evidence.py parses JSON).
+        artifacts_list="$(python3 - "$adir" <<'PY'
+import json
+import os
+import sys
+
+directory = sys.argv[1]
+try:
+    names = sorted(os.listdir(directory))
+except OSError:
+    names = []
+print(json.dumps([os.path.join(directory, name) for name in names]))
+PY
+)"
 
         python3 "$EVIDENCE_PY" write-record "$rfile" "$cid" "$tid" "$cmethod" "$code" \
             "$output" "" "$ts" "$artifacts_list" "$verdict" "$evidence_valid" "$cmand"

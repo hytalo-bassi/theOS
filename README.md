@@ -109,11 +109,15 @@ For foreground logs while developing, run `qs -c launcher` and check
 `qs log -c launcher`. From a checkout you can run
 `LAUNCHER_CONFIG=/path/to/config.yaml qs -p shell/launcher`.
 
-Once visible, type to filter applications. `Up`/`Down` move the selection,
-`Left`/`Right` and `Home`/`End` navigate, `Tab` cycles views, `Enter` launches,
-and `Escape` dismisses. The same handler is available through
-`qs ipc -c launcher call -- launcher key <key>` and
-`qs ipc -c launcher call -- launcher query <text>`.
+Once visible, type to filter applications. `Left`/`Right` move one column and
+clamp at the row edge; `Up`/`Down` move one full row; `Home`/`End` jump to the
+first/last result; `Tab` cycles views; and `Enter` launches. `Escape` clears a
+non-empty focused search and leaves the popup open; a second `Escape` exits.
+The mouse wheel is consistent with the vertical axis (one row per step), while
+`Shift`+wheel or a horizontal wheel delta moves one column. Crossing a page
+boundary starts the next viewport with the first unseen application. These
+paths share `qs ipc -c launcher call -- launcher key <key>`,
+`launcher wheel <dx> <dy> <horizontal>`, and `launcher query <text>`.
 
 ### Default Niri binding
 
@@ -140,15 +144,32 @@ configuration:
 appearance:
   accent-color: "#7fc8ff"
   foreground-color: "#cccccc"
-  background-color: "#16181c"
-  corner-radius: 14
-  icon-size: 44
+  background-color: "#181b22"
+  corner-radius: 20
+  border-color: "#2f3642"
+  border-width: 1
+  panel-padding: 20
+  search-height: 52
+  font-family: "FiraCode Nerd Font"
+  icon-size: 52
   font-size: 13
+  grid-spacing: 5
+  horizontal-spacing: 0
+  vertical-spacing: 0
+  cell-width: 0
+  cell-height: 0
 background:
   blur: false
-  opacity: 0.94
+  opacity: 0.92
+window:
+  width: 760
+  height: 540
+  top-margin: 96
+  auto-height: true
 content:
   columns: 5
+  rows: 3
+  max-visible: 0
   max-results: 60
   views: [all, favorites, recent, power]
   bottom-actions: [all, favorites, recent, power]
@@ -157,8 +178,79 @@ features:
   power-actions: [lock, logout, suspend, reboot, shutdown]
 ```
 
+The launcher is a floating, centred shell popup rather than a full desktop
+application window. `window.width`, `window.height`, and `window.top-margin`
+size and position the panel; it is clamped to the screen and stays horizontally
+centred. `appearance.border-color`, `appearance.border-width`, and
+`appearance.corner-radius` define its subtle outline, while
+`appearance.panel-padding` gives the search, content, and bottom navigation one
+shared inset. Thin dividers separate the three areas. `window.height` remains
+the base height for the default grid; with `window.auto-height: true`, changing
+`content.rows` adds or removes one cell height so a four-row grid grows to fit
+instead of compressing or clipping. Set `auto-height: false` to keep an explicit
+height.
+
+The grid layout is computed from `content.rows`, `content.columns`,
+`appearance.icon-size`, and the spacing keys. `appearance.grid-spacing` is the
+base gap; `horizontal-spacing` and `vertical-spacing` default to `0`, which
+means inherit the base gap. `cell-width` and `cell-height` default to `0`, which
+means derive them from the popup, icon, and spacing; positive values cap the
+dimensions. `content.max-visible` defaults to `0`, meaning `rows * columns`, and
+is always clamped to the bounded viewport. Columns are reduced automatically if
+the popup is too narrow for the configured cell width, so tiles never overlap.
+
+The search field is the primary input at the top of the popup. It has a vector
+magnifier on the left, the placeholder `Search applications...`, a surface lifted
+slightly above the panel, and a subtle border. Focus is signalled by the accent
+colour on the border, the soft outer ring, and the icon; the border is neutral
+otherwise. `appearance.search-height` sets its consistent height and
+`appearance.font-family` sets the input and placeholder typeface, matching the
+topbar by default.
+
+The application grid uses spacious rounded tiles. Each entry has a large
+asynchronous icon, a centered single-line name beneath it with a fixed gap, and
+a subtle neutral surface. Pointer hover lifts that surface slightly; keyboard
+navigation uses a low-opacity accent wash, a one-pixel accent border, and a
+small accent underline so it stays distinct without becoming a bright block.
+`appearance.icon-size` controls the icon and therefore the minimum cell height,
+while `grid-spacing`, `horizontal-spacing`, and `vertical-spacing` control the
+gap on each axis and `corner-radius` derives the tile radius. All grid views
+share the same tile component and metrics. The bounded viewport is unchanged:
+only the visible slice creates delegates and decodes icons.
+
+The bottom navigation presents `content.bottom-actions` as uniform icon-and-label
+buttons: All Applications, Favorites, Recent, and Power by default. Each uses a
+borderless rounded surface, one shared gap, and the configured typeface and
+corner radius. The active entry uses the accent colour for its wash, icon, and
+label; hover uses a slightly stronger neutral wash. The reusable navigation
+tile follows the same row/active-surface/icon-fallback pattern as the topbar
+while reading launcher configuration values. Power remains a separate lazy
+view; its actions are never added to the application grid.
+
+The launcher visual language is aligned with the topbar without changing the
+topbar itself: both default to `FiraCode Nerd Font`, size 13, and `#cccccc`
+foreground text. Launcher surfaces, radii, spacing, dividers, and idle/hover/
+selected states come from a single derived token layer in `Config.qml`, so
+search, grid tiles, and bottom navigation cannot drift into private colours or
+opacities. The launcher keeps its own accent colour and floating-card surface.
+
+Every visual token is a setting. The shipped `config.yaml` has a `visual:` block
+for manual mode, and the same values are declared under `config.launcher.*` for
+sessiond mode: transition durations and fade starts, state opacities,
+translucent surfaces, hairlines and gaps, search metrics, optional blur tuning,
+and power-row metrics. Defaults are identical in both modes. A valid change
+reloads through existing reactive bindings, so the window, content, catalog,
+delegates, icons, query, and active view are preserved.
+
+Result changes, new result sets, Escape, and application launches use one-shot
+transitions of a shared, bounded duration. The popup card fades out before the
+single window unmaps, while a new `show` cancels that fade immediately, so the
+activation path stays fast. No animation repeats or runs while the launcher is
+hidden.
+
 Blur is intentionally off by default: enabling `background.blur: true` loads an
-optional GPU effect, but it is not on the activation fast path.
+optional GPU effect, but it is not on the activation fast path. Transparency is
+controlled by `background.opacity`.
 
 ### Tune it with `theosctl`
 
@@ -177,6 +269,36 @@ theosctl set config.launcher.accent_color string:#a6e3a1 --wait-durable
 theosctl set config.launcher.foreground_color string:#cdd6f4 --wait-durable
 theosctl set config.launcher.background_color string:#181825 --wait-durable
 theosctl set config.launcher.corner_radius int:20 --wait-durable
+theosctl set config.launcher.panel_width int:820 --wait-durable
+theosctl set config.launcher.panel_height int:560 --wait-durable
+theosctl set config.launcher.panel_top_margin int:120 --wait-durable
+theosctl set config.launcher.border_color string:#445566 --wait-durable
+theosctl set config.launcher.border_width int:2 --wait-durable
+theosctl set config.launcher.panel_padding int:24 --wait-durable
+theosctl set config.launcher.search_height int:60 --wait-durable
+theosctl set config.launcher.font_family string:Monospace --wait-durable
+theosctl set config.launcher.icon_size int:56 --wait-durable
+
+# Tune the grid layout
+theosctl set config.launcher.rows int:4 --wait-durable
+theosctl set config.launcher.columns int:6 --wait-durable
+theosctl set config.launcher.grid_spacing int:8 --wait-durable
+theosctl set config.launcher.horizontal_spacing int:10 --wait-durable
+theosctl set config.launcher.vertical_spacing int:6 --wait-durable
+theosctl set config.launcher.cell_width int:130 --wait-durable
+theosctl set config.launcher.cell_height int:110 --wait-durable
+theosctl set config.launcher.max_visible int:24 --wait-durable
+theosctl set config.launcher.auto_height bool:false --wait-durable
+
+# Tune the visual language
+theosctl set config.launcher.animation_duration int:240 --wait-durable
+theosctl set config.launcher.idle_opacity float:0.08 --wait-durable
+theosctl set config.launcher.selected_opacity float:0.22 --wait-durable
+theosctl set config.launcher.tile_idle_surface string:#7f2f3542 --wait-durable
+theosctl set config.launcher.nav_icon_gap int:8 --wait-durable
+theosctl set config.launcher.search_glyph_size int:20 --wait-durable
+theosctl set config.launcher.blur_strength float:0.45 --wait-durable
+theosctl set config.launcher.power_item_height int:42 --wait-durable
 
 # Tune density and features
 theosctl set config.launcher.columns int:4 --wait-durable
@@ -366,14 +488,12 @@ the OSD.
   `~/.config/quickshell/launcher/config.yaml` to `sessiond` (the default) or
   `manual`. `LAUNCHER_CONFIG=/path/to/config.yaml` overrides the selector path.
   - **sessiond** — the canonical namespace is `config.launcher`. Writable keys
-    include `accent_color`, `foreground_color`, `background_color`,
-    `corner_radius`, `icon_size`, `font_size`, `blur_enabled`,
-    `background_opacity`, `columns`, `max_results`, `views`, `bottom_actions`,
-    `power_enabled`, and `power_actions`. Valid changes hot-reload without a
-    Quickshell restart.
+    cover appearance, background, window, content, features, and the complete
+    `visual.*` token layer documented in the schema and shipped config. Valid
+    changes hot-reload without a Quickshell restart.
   - **manual** — only the local `config.yaml` is parsed with `yq`; no sessiond
-    transport starts. Appearance, background, content, and feature keys use the
-    kebab-case names shown in the shipped file.
+    transport starts. Appearance, background, window, content, feature, and
+    `visual` keys use the kebab-case names shown in the shipped file.
 - **Launcher lazy stages** — Stage 0 creates the core, IPC target, and one
   persistent window at startup. Stage 1 only changes visibility. Stage 2 creates
   content, discovers metadata, and decodes icons for the bounded visible

@@ -127,12 +127,112 @@ No hidden animation timer, catalog
 scan, search, delegate creation, or icon decode runs between activations, and
 blur is an optional `Loader` that is off the default path.
 
+Keyboard directions are now axis-specific. `Controller.moveHorizontal()` clamps
+inside a row; `Controller.moveVertical()` moves by `Config.effectiveColumns`;
+and `Controller.wheel()` maps vertical wheel deltas to rows and Shift/horizontal
+deltas to columns. `SearchField` publishes `TextInput.activeFocus` as
+`Controller.searchFocused`, so `Escape` can clear and blur a focused query before
+it exits the launcher. `LauncherGrid.ensureVisible()` pages by whole viewport;
+`gridReport()` exposes `page=` and `firstIndex=` to prove a boundary crossing
+starts with the first unseen entry. The bounded delegate count never changes
+during paging.
+
+Animations are deliberately finite. `LauncherView.resultsAnimation` and each
+`AppDelegate.appearAnimation` are one-shot fades triggered only by result or
+entry replacement while visible. `Controller` separates logical `visible` from
+rendered `rendered`: `exitAnimation` fades `cardOpacity` once on hide or launch,
+then unmaps the single window. A new `show` calls `exitAnimation.stop()` and
+restores full opacity immediately, so no animation adds activation latency.
+`timers()` includes `exitAnimation.running`, and the `animation` IPC method
+exposes `visible`, `windowVisible`, `exitActive`, `cardOpacity`, and
+`resultsActive` for criterion verification.
+
 `Catalog.qml` delays `DesktopEntries.applications` until first activation. Only
 a bounded viewport of delegates exists: `LauncherGrid.qml` reuses fixed
 `AppDelegate` items and advances a window offset for keyboard navigation, so
 sixty catalog entries do not create sixty icons. `Quickshell.iconPath()` resolves
 a name and `Image.asynchronous` decodes it only in the visible delegate; missing
 names use the theme fallback or the delegate's initial text badge.
+
+`AppDelegate.qml` is the single tile used by the primary, favorites, and recent
+grids. It places a large icon above a centered, single-line elided name with a
+fixed gap, so long labels never overflow their cell. The base cell height is
+`icon-size + 52`, which keeps three rows visible at the default 760×540 panel;
+the effective height also grows when vertical spacing is large or a larger
+`cell-height` cap is configured. The tile radius is derived from
+`corner-radius`. Selection uses a low-opacity accent wash and a one-pixel accent
+border, pointer hover uses a neutral lifted surface, and keyboard navigation
+adds a small accent underline. `Controller.selectionSource` records whether the
+shared selection came from a key or a click; no extra state store or icon path
+is introduced.
+
+`Config.qml` resolves the grid from additive keys rather than fixed geometry.
+`configuredRows` and `content.columns` define the requested grid;
+`effectiveColumns` reduces the column count when the popup cannot fit the
+minimum cell width, and `effectiveMaxVisible` caps the viewport at
+`content.max-visible` or `rows * columns`. `grid-spacing` is the base gap and
+the two axis overrides inherit it when zero. Cell width and height overrides
+are caps, so a small screen clamps them instead of overlapping or clipping
+tiles. With `auto-height` enabled, the panel height starts from the configured
+`window.height` for three rows and adds one effective cell height per extra
+row; the layer-shell card still clamps to the output and the bottom navigation
+keeps its own inset.
+
+The canonical `config.launcher` schema and the sessiond bridge mirror these
+keys with bounded integer/bool values. Manual mode resolves the same keys
+through `Config.qml`, so both sources produce identical layout diagnostics and
+hot-reload behaviour.
+
+The launcher surface is one transparent, full-screen layer-shell window whose
+only input region is the floating popup card. Horizontal centring, configured
+width/height, and a configured top margin are applied to the card and clamped
+to the output; the window itself is never recreated when these values change.
+The card uses the configured background colour and opacity, optional blur, a
+subtle border, and a shared inner padding for the search field, content area,
+and bottom navigation. Two dividers keep those areas visually distinct without
+adding extra surfaces.
+
+`BottomBar.qml` renders the configured bottom actions through `NavButton.qml`, a
+narrow extraction of the topbar's spaced-slot, subtle-active-surface, and
+icon-fallback patterns. The topbar has no directly importable `IconButton` or
+`RoundedButton`, and Quickshell component imports are config-root relative, so
+the launcher keeps its own small tile instead of duplicating the full topbar
+style system. All colours, type, radius, spacing, and margins come from the
+launcher `Config` singleton. `Controller.setView()` remains the single view
+switch path. Power is only one possible action: its loader and action list stay
+in `PowerView.qml` and are not consulted by the application grid.
+
+Phase 7 adds a derived token layer to the launcher `Config` singleton. Font
+family/size and foreground mirror the topbar defaults; radii, spacing, divider,
+and state opacities are named once and consumed by `SearchField`,
+`LauncherGrid`, `AppDelegate`, `NavButton`, `BottomBar`, and `LauncherView`.
+This is a visual-language alignment only: no topbar source, module style
+precedence, shader, or IPC behaviour is changed, and launcher components still
+cannot import topbar-local QML files because Quickshell imports are
+config-root relative.
+
+Phase 8 makes that token layer configurable. `Config.qml` resolves a `visual`
+block from either the manual file or the `config.launcher` canonical values,
+coerces every leaf to its declared type and range, and exposes it through the
+same named properties. `SessionConfig.qml` maps each canonical snake_case key
+to its kebab-case `visual.*` path, and `sessiond/schemas/config.launcher.json`
+declares the defaults and bounds. Components and views consume only those
+properties; no private colour or state opacity remains. The existing
+`FileView` and `ConfigChanged` transports provide reload without recreating the
+window, content loader, catalog, delegates, or icon cache. The verification-only
+`animationDurationOverride` continues to override `animation_duration` so
+criterion checks can sample one-shot transitions deterministically. Criterion
+checks may also call `freezeCatalogWatch` to ignore unrelated `DesktopEntries`
+scan bursts while comparing lifecycle counters; normal UI paths never call it.
+
+`SearchField.qml` is launcher-specific; no shared theOS input component exists,
+so it is improved in place. It draws its magnifier with declarative
+`QtQuick.Shapes` paths, avoiding a theme-icon or font-glyph dependency, and
+keeps a single `TextInput` whose `Keys.onPressed` handler and `onTextChanged`
+call are unchanged from the original launcher. `Controller.setQuery()` and
+`Controller.query` remain the only search state, so IPC and real keystrokes
+follow one path. The surface and focus colours come from configuration; the
+accent is applied only to interactive state (focus border, outer ring, icon).
 
 Configuration uses `LAUNCHER_CONFIG` or `shell/launcher/config.yaml` as the
 selector. `configuration.source: manual` parses only that file with `yq` and
@@ -171,10 +271,10 @@ There is no global settings UI and no cross-component schema: Niri and `osd`
 keep their own files. The top bar and launcher may each delegate their settings
 to sessiond, but only through their own canonical namespace. Module-level
 options remain owned by their QML modules and are passed unchanged through
-`Config.optionsFor(name)`. Launcher appearance keys are
-`accent_color`, `foreground_color`, `background_color`, `corner_radius`,
-`icon_size`, `font_size`, `blur_enabled`, `background_opacity`, `columns`,
-`max_results`, `views`, `bottom_actions`, `power_enabled`, and `power_actions`.
+`Config.optionsFor(name)`. Launcher keys cover the existing appearance,
+background, window, content, and feature groups plus the complete Phase 8
+`visual:*` token set listed in `sessiond/schemas/config.launcher.json`; the
+shipped `config.yaml` mirrors them under its `visual:` block.
 
 ### Sessiond mode failure policy
 

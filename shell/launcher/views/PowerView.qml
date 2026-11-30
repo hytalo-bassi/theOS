@@ -21,6 +21,16 @@ Item {
         }
     }
 
+    function powerReport(): string {
+        return "height=" + Math.round(actionRepeater.itemAt(0)?.height ?? 0)
+            + " radius=" + (actionRepeater.count > 0
+                ? actionRepeater.itemAt(0).surfaceRadius : 0)
+            + " gap=" + actions.spacing
+            + " inset=" + Config.powerItemInset
+            + " padding=" + Config.powerItemPadding
+            + " surface=" + Config.powerSurface;
+    }
+
     function trigger(name: string) {
         const cmd = root.command(name);
         if (cmd.length === 0)
@@ -35,43 +45,48 @@ Item {
     Text {
         id: heading
         anchors.left: parent.left
-        anchors.leftMargin: 18
+        anchors.leftMargin: Config.sectionGap
         anchors.top: parent.top
-        anchors.topMargin: 8
+        anchors.topMargin: Config.gridHeadingGap
         text: "Power"
         color: Config.accentColor
-        font.pixelSize: Config.fontSize + 1
+        font.pixelSize: Config.fontSize + Config.headingFontOffset
         font.bold: true
     }
 
     Column {
+        id: actions
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: heading.bottom
-        anchors.topMargin: 12
-        spacing: 8
+        anchors.topMargin: Config.sectionSpacing
+        spacing: Config.powerItemGap
 
         Repeater {
+            id: actionRepeater
             model: Config.powerActions
 
             delegate: Item {
-                width: parent.width - 36
+                width: parent.width - Config.powerItemInset
                 anchors.horizontalCenter: parent.horizontalCenter
-                height: 38
+                height: Config.powerItemHeight
+
+                readonly property int surfaceRadius: surface.radius
 
                 Rectangle {
+                    id: surface
                     anchors.fill: parent
-                    radius: 8
-                    color: Qt.rgba(0.20, 0.21, 0.24, 0.75)
+                    radius: Config.powerItemRadius
+                    color: Config.powerSurface
                 }
 
                 Text {
                     anchors.left: parent.left
-                    anchors.leftMargin: 14
+                    anchors.leftMargin: Config.powerItemPadding
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData
                     color: Config.foregroundColor
-                    font.pixelSize: Config.fontSize + 1
+                    font.pixelSize: Config.fontSize + Config.headingFontOffset
                 }
 
                 MouseArea {
