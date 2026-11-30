@@ -87,7 +87,7 @@ task:
 
     - id: crit-performance
       description: "Repeated mixed navigation and page transitions preserve the bounded delegate/icon model and activation latency budget"
-      expected_outcome: "Twelve mixed navigation cycles keep delegates and icon loads bounded, counters stay at one, icon failures remain zero, and median activation latency stays below 100 ms"
+      expected_outcome: "Twelve mixed navigation cycles keep delegates and icon loads bounded by the resident viewport, instance counters stay at one, icon failures remain zero, and median activation latency stays below 100 ms"
       verification_method: "sh scripts/agent/check-launcher.sh ux-performance"
       evidence_type: runtime
       mandatory: true

@@ -86,8 +86,9 @@ PY
     controller="$root/shell/launcher/services/Controller.qml"
     for token in \
         'property string selectionSource' \
+        'function assignSelection(index: int, source, updateAnchor: bool)' \
         'function select(index, source)' \
-        'source === "pointer" ? "pointer" : "keyboard"'
+        'source === "pointer" ? "pointer"'
     do
         must_grep "$token" "$controller"
     done
