@@ -75,12 +75,19 @@ check-config:
 	@yq -e '.' "$(OSD_EXAMPLE)" >/dev/null && echo "ok: $(OSD_EXAMPLE)"
 	@yq -e '.' "$(QS_SRC)/config.yaml" >/dev/null && echo "ok: $(QS_SRC)/config.yaml"
 	@yq -e '.' "$(QS_LAUNCHER_SRC)/config.yaml" >/dev/null && echo "ok: $(QS_LAUNCHER_SRC)/config.yaml"
-	@python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$(SESSIOND_SCHEMA)" >/dev/null && echo "ok: $(SESSIOND_SCHEMA)"
+	@set -e; for schema in "$(SESSIOND_SCHEMA)" \
+		sessiond/schemas/config.quickshell_topbar.json \
+		sessiond/schemas/config.ui.json; do \
+		python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$$schema" >/dev/null; \
+		echo "ok: $$schema"; \
+	done
 	@sh -n "$(INSTALL_FILE)" && echo "ok: $(INSTALL_FILE)"
 	@sh -n scripts/migrate-topbar-config.sh && echo "ok: scripts/migrate-topbar-config.sh"
 	@sh -n scripts/agent/check-topbar-sessiond.sh && echo "ok: scripts/agent/check-topbar-sessiond.sh"
 	@sh -n scripts/agent/check-topbar-module-style.sh && echo "ok: scripts/agent/check-topbar-module-style.sh"
 	@sh -n scripts/agent/check-launcher.sh && echo "ok: scripts/agent/check-launcher.sh"
+	@sh -n scripts/agent/check-osd-global-ui.sh && echo "ok: scripts/agent/check-osd-global-ui.sh"
+	@sh -n scripts/agent/check-session-ui-docs.sh && echo "ok: scripts/agent/check-session-ui-docs.sh"
 	@if command -v bash >/dev/null 2>&1; then \
 		bash -n "$(NIRI_SRC)/scripts/layout-switch-osd" \
 			&& echo "ok: $(NIRI_SRC)/scripts/layout-switch-osd"; \

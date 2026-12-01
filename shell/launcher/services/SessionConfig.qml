@@ -42,9 +42,11 @@ Item {
     readonly property int retryDelayMs: 1000
     readonly property int transportTimeoutMs: 5000
 
-    // Canonical snake_case keys from config.launcher mapped to the same local
-    // paths used by manual config.yaml. Only these keys are accepted.
-    readonly property var localPath: ({
+    // Canonical snake_case keys mapped to nested local paths. The launcher
+    // namespace maps onto the manual config.yaml shape. A caller may assign a
+    // different map to bridge another namespace (for example the global
+    // config.ui tokens, whose keys are already flat).
+    property var localPath: ({
         accent_color: "appearance.accent-color",
         foreground_color: "appearance.foreground-color",
         background_color: "appearance.background-color",
@@ -171,6 +173,13 @@ Item {
 
     function isValidValue(key, value) {
         switch (key) {
+        // Global config.ui tokens. An empty string means "unset" and is valid.
+        case "accent":
+        case "foreground":
+        case "muted":
+        case "background":
+        case "border":
+            return typeof value === "string" && value.length <= 64;
         case "accent_color":
         case "foreground_color":
         case "background_color":

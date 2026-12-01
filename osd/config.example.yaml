@@ -4,6 +4,11 @@
 # Every key is optional; omitted keys use the defaults shown here.
 # Unknown or invalid values produce a warning on stderr and fall back to the
 # default for that field.
+#
+# Colours resolve as: a distinct value here, then the session-wide
+# `config.ui` token, then the default. A value equal to the default counts as
+# unset, so this file inherits global colours until you change it. Global
+# tokens are read only from sessiond; a `ui:` block here is ignored.
 
 colors:
   background: "#20232B"   # panel fill

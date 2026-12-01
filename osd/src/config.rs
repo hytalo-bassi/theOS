@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+use crate::sessiond::UiTokens;
+
 pub const DEFAULT_FILENAME: &str = "config.yaml";
 const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
 
@@ -258,7 +260,6 @@ impl Default for Config {
 // ---------------------------------------------------------------------------
 // Raw YAML representation
 // ---------------------------------------------------------------------------
-
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawConfig {
@@ -349,90 +350,117 @@ pub fn default_path(home: &Path) -> PathBuf {
     }
 }
 
-/// Load a configuration file. Missing files silently yield defaults; unreadable
-/// or malformed files yield defaults plus a warning.
-pub fn load(path: &Path, home: &Path) -> (Config, Vec<String>) {
+/// Load a configuration file and resolve it against session-wide tokens.
+///
+/// Missing files silently yield the YAML defaults, which still inherit any
+/// tokens supplied by sessiond. Unreadable or malformed files yield defaults
+/// plus a warning, again with sessiond tokens applied.
+pub fn load_with_ui(path: &Path, home: &Path, ui: &UiTokens) -> (Config, Vec<String>) {
+    let fallback = |warning: Option<String>| {
+        let (config, mut warnings) = resolve(RawConfig::default(), home, ui);
+        if let Some(warning) = warning {
+            warnings.insert(0, warning);
+        }
+        (config, warnings)
+    };
+
     match std::fs::metadata(path) {
         Ok(meta) if !meta.is_file() => {
-            return (
-                Config::default(),
-                vec![format!("{} is not a regular file; using defaults", path.display())],
-            );
+            return fallback(Some(format!(
+                "{} is not a regular file; using defaults",
+                path.display()
+            )));
         }
         Ok(meta) if meta.len() > MAX_CONFIG_BYTES => {
-            return (
-                Config::default(),
-                vec![format!(
-                    "{} is larger than {} bytes; using defaults",
-                    path.display(),
-                    MAX_CONFIG_BYTES
-                )],
-            );
+            return fallback(Some(format!(
+                "{} is larger than {} bytes; using defaults",
+                path.display(),
+                MAX_CONFIG_BYTES
+            )));
         }
         Ok(_) => {}
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return (Config::default(), Vec::new());
+            return fallback(None);
         }
         Err(err) => {
-            return (
-                Config::default(),
-                vec![format!("cannot read {}: {err}; using defaults", path.display())],
-            );
+            return fallback(Some(format!(
+                "cannot read {}: {err}; using defaults",
+                path.display()
+            )));
         }
     }
 
     match std::fs::read_to_string(path) {
-        Ok(text) => parse_str(&text, home),
-        Err(err) => (
-            Config::default(),
-            vec![format!("cannot read {}: {err}; using defaults", path.display())],
-        ),
+        Ok(text) => parse_with_ui(&text, home, ui),
+        Err(err) => fallback(Some(format!(
+            "cannot read {}: {err}; using defaults",
+            path.display()
+        ))),
     }
 }
 
-/// Parse configuration text, validating every value.
+/// Parse configuration text without session-wide tokens. Test-only helper.
+#[cfg(test)]
 pub fn parse_str(text: &str, home: &Path) -> (Config, Vec<String>) {
+    parse_with_ui(text, home, &UiTokens::default())
+}
+
+fn parse_with_ui(text: &str, home: &Path, ui: &UiTokens) -> (Config, Vec<String>) {
     match serde_yaml_ng::from_str::<RawConfig>(text) {
-        Ok(raw) => resolve(raw, home),
-        Err(err) => (
-            Config::default(),
-            vec![format!("invalid YAML ({err}); using defaults")],
-        ),
+        Ok(raw) => resolve(raw, home, ui),
+        Err(err) => {
+            let (config, mut warnings) = resolve(RawConfig::default(), home, ui);
+            warnings.insert(0, format!("invalid YAML ({err}); using defaults"));
+            (config, warnings)
+        }
     }
 }
 
-fn resolve(raw: RawConfig, home: &Path) -> (Config, Vec<String>) {
+fn resolve(raw: RawConfig, home: &Path, ui: &UiTokens) -> (Config, Vec<String>) {
     let defaults = Config::default();
     let mut warnings = Vec::new();
 
     let raw_colors = raw.colors.unwrap_or_default();
+    let global_accent = sessiond_color(ui.accent.as_deref(), "config.ui.accent", &mut warnings);
+    let global_foreground =
+        sessiond_color(ui.foreground.as_deref(), "config.ui.foreground", &mut warnings);
+    let global_muted = sessiond_color(ui.muted.as_deref(), "config.ui.muted", &mut warnings);
+    let global_background =
+        sessiond_color(ui.background.as_deref(), "config.ui.background", &mut warnings);
+    let global_border = sessiond_color(ui.border.as_deref(), "config.ui.border", &mut warnings);
+
     let colors = Colors {
-        background: color(
+        background: color_with_global(
             raw_colors.background.as_deref(),
+            global_background,
             defaults.colors.background,
             "colors.background",
             &mut warnings,
         ),
-        foreground: color(
+        foreground: color_with_global(
             raw_colors.foreground.as_deref(),
+            global_foreground,
             defaults.colors.foreground,
             "colors.foreground",
             &mut warnings,
         ),
-        primary: color(
+        primary: color_with_global(
             raw_colors.primary.as_deref(),
+            global_accent,
             defaults.colors.primary,
             "colors.primary",
             &mut warnings,
         ),
-        secondary: color(
+        secondary: color_with_global(
             raw_colors.secondary.as_deref(),
+            global_muted,
             defaults.colors.secondary,
             "colors.secondary",
             &mut warnings,
         ),
-        border: color(
+        border: color_with_global(
             raw_colors.border.as_deref(),
+            global_border,
             defaults.colors.border,
             "colors.border",
             &mut warnings,
@@ -652,30 +680,70 @@ fn resolve(raw: RawConfig, home: &Path) -> (Config, Vec<String>) {
     )
 }
 
-fn color(raw: Option<&str>, default: Color, field: &str, warnings: &mut Vec<String>) -> Color {
-    match raw {
-        None => default,
-        Some(value) => {
-            let value = value.trim();
-            if value.is_empty() {
-                default
-            } else if value.eq_ignore_ascii_case("none")
-                || value.eq_ignore_ascii_case("transparent")
-            {
-                Color::TRANSPARENT
-            } else {
-                match Color::parse(value) {
-                    Ok(color) => color,
-                    Err(err) => {
-                        warnings.push(format!(
-                            "{field}: {err}; using default {}",
-                            format_args!("{default:?}")
-                        ));
-                        default
-                    }
-                }
+/// Parses one `config.ui` colour token.
+///
+/// Empty tokens mean "unset". An invalid token is reported and ignored so a
+/// bad daemon value can never prevent the OSD from rendering.
+fn sessiond_color(
+    raw: Option<&str>,
+    field: &str,
+    warnings: &mut Vec<String>,
+) -> Option<Color> {
+    let value = raw?.trim();
+    if value.is_empty() {
+        return None;
+    }
+    if value.eq_ignore_ascii_case("none") || value.eq_ignore_ascii_case("transparent") {
+        return Some(Color::TRANSPARENT);
+    }
+    match Color::parse(value) {
+        Ok(color) => Some(color),
+        Err(err) => {
+            warnings.push(format!("sessiond {field}: {err}; ignoring"));
+            None
+        }
+    }
+}
+
+/// Resolves one colour field against the YAML layer and session-wide tokens.
+///
+/// Precedence is: a distinct YAML value, then the `config.ui` token, then the
+/// built-in default. A YAML value equal to the built-in default is treated as
+/// "unset" because the shipped example file spells out those defaults; this is
+/// the same rule the launcher and topbar use, and it lets session-wide tokens
+/// reach an unchanged local file.
+fn color_with_global(
+    raw: Option<&str>,
+    global: Option<Color>,
+    default: Color,
+    field: &str,
+    warnings: &mut Vec<String>,
+) -> Color {
+    let Some(value) = raw else {
+        return global.unwrap_or(default);
+    };
+    let value = value.trim();
+    if value.is_empty() {
+        return global.unwrap_or(default);
+    }
+    let explicit = if value.eq_ignore_ascii_case("none")
+        || value.eq_ignore_ascii_case("transparent")
+    {
+        Color::TRANSPARENT
+    } else {
+        match Color::parse(value) {
+            Ok(color) => color,
+            Err(err) => {
+                let fallback = global.unwrap_or(default);
+                warnings.push(format!("{field}: {err}; using {fallback:?}"));
+                return fallback;
             }
         }
+    };
+    if explicit == default {
+        global.unwrap_or(default)
+    } else {
+        explicit
     }
 }
 
@@ -839,6 +907,87 @@ mod tests {
 
     fn parse(text: &str) -> (Config, Vec<String>) {
         parse_str(text, &home())
+    }
+
+    fn parse_with_tokens(text: &str, ui: &UiTokens) -> (Config, Vec<String>) {
+        parse_with_ui(text, &home(), ui)
+    }
+
+    fn tokens() -> UiTokens {
+        UiTokens {
+            accent: Some("#8BC7A0".to_owned()),
+            foreground: Some("#E8E8E8".to_owned()),
+            muted: Some("#B0B0B0".to_owned()),
+            background: Some("#101010".to_owned()),
+            border: Some("#333333".to_owned()),
+        }
+    }
+
+    #[test]
+    fn sessiond_tokens_apply_to_an_absent_config() {
+        let (cfg, warnings) = parse_with_tokens("{}", &tokens());
+        assert_eq!(cfg.colors.primary, Color::parse("#8BC7A0").unwrap());
+        assert_eq!(cfg.colors.foreground, Color::parse("#E8E8E8").unwrap());
+        assert_eq!(cfg.colors.secondary, Color::parse("#B0B0B0").unwrap());
+        assert_eq!(cfg.colors.background, Color::parse("#101010").unwrap());
+        assert_eq!(cfg.colors.border, Color::parse("#333333").unwrap());
+        assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn yaml_default_values_inherit_sessiond_tokens() {
+        // The shipped example spells out the built-in defaults. Those values
+        // must not mask the session-wide token.
+        let text = "colors:\n  primary: \"#89B4FA\"\n  foreground: \"#E6E8EF\"\n";
+        let (cfg, warnings) = parse_with_tokens(text, &tokens());
+        assert_eq!(cfg.colors.primary, Color::parse("#8BC7A0").unwrap());
+        assert_eq!(cfg.colors.foreground, Color::parse("#E8E8E8").unwrap());
+        assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn distinct_yaml_colours_override_sessiond_tokens() {
+        let text = "colors:\n  primary: \"#FF9900\"\n  border: \"none\"\n";
+        let (cfg, warnings) = parse_with_tokens(text, &tokens());
+        assert_eq!(cfg.colors.primary, Color::parse("#FF9900").unwrap());
+        assert!(cfg.colors.border.is_transparent());
+        assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn unset_and_invalid_sessiond_tokens_fall_back() {
+        let ui = UiTokens {
+            accent: Some(String::new()),
+            foreground: Some("not-a-colour".to_owned()),
+            ..UiTokens::default()
+        };
+        let (cfg, warnings) = parse_with_tokens("{}", &ui);
+        assert_eq!(cfg.colors.primary, Config::default().colors.primary);
+        assert_eq!(cfg.colors.foreground, Config::default().colors.foreground);
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains("config.ui.foreground"));
+    }
+
+    #[test]
+    fn a_local_ui_block_is_not_a_token_source() {
+        // Global tokens travel only through sessiond. A leftover `ui:` block
+        // in the OSD file must be ignored entirely.
+        let text = "ui:\n  accent: \"#123456\"\n  foreground: \"#654321\"\n";
+        let (cfg, warnings) = parse(text);
+        assert_eq!(cfg.colors.primary, Config::default().colors.primary);
+        assert_eq!(cfg.colors.foreground, Config::default().colors.foreground);
+        assert!(warnings.is_empty());
+
+        let (cfg, _) = parse_with_tokens(text, &tokens());
+        assert_eq!(cfg.colors.primary, Color::parse("#8BC7A0").unwrap());
+        assert_eq!(cfg.colors.foreground, Color::parse("#E8E8E8").unwrap());
+    }
+
+    #[test]
+    fn sessiond_tokens_survive_a_malformed_yaml_file() {
+        let (cfg, warnings) = parse_with_tokens("colors: [not a map", &tokens());
+        assert_eq!(cfg.colors.primary, Color::parse("#8BC7A0").unwrap());
+        assert!(warnings[0].contains("invalid YAML"));
     }
 
     #[test]
@@ -1065,7 +1214,7 @@ timer:
     fn missing_file_returns_defaults_without_warning() {
         let dir = std::env::temp_dir().join(format!("osd-config-test-{}", std::process::id()));
         let path = dir.join("does-not-exist.yaml");
-        let (cfg, warnings) = load(&path, &home());
+        let (cfg, warnings) = load_with_ui(&path, &home(), &UiTokens::default());
         assert_eq!(cfg, Config::default());
         assert!(warnings.is_empty());
     }

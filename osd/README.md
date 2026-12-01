@@ -30,7 +30,10 @@ daemon, no polling loop, and no idle process left behind.
 - Singleton IPC with secure permissions, peer-UID checks, bounded messages,
   acknowledgements, and stale-socket recovery after a crash.
 - YAML configuration with defaults for every field.
-- Pure Rust apart from the system Wayland/Cairo/Pango libraries.
+- Session-wide colour tokens from `theos-sessiond` (`config.ui`), with local
+  per-component colour overrides.
+- Pure Rust apart from the system Wayland/Cairo/Pango libraries and the D-Bus
+  client used for the optional token read.
 
 ## Requirements
 
@@ -43,8 +46,10 @@ Runtime:
 
 Build:
 
-- Rust 1.80 or newer (the project was built with Rust 1.100).
+- Rust 1.89 or newer (required by the `zbus` client; the project was built
+  with Rust 1.100).
 - `pkg-config` and the development headers for Wayland, Cairo, and Pango.
+- Optional: a running `theos-sessiond` for session-wide `config.ui` colours.
 
 Arch Linux:
 
@@ -136,6 +141,31 @@ schema. The main sections are:
 Slide falls back to fade when the OSD is vertically centered or when there is
 no vertical travel distance, so it never draws identical frames.
 
+### Session-wide colours
+
+When a process becomes the OSD server it reads `config.ui` from
+`theos-sessiond` with one bounded `GetSnapshot` call (500 ms). Colours resolve
+as:
+
+1. a distinct local `colors.*` value;
+2. the matching session-wide token;
+3. the built-in default.
+
+A local value equal to the built-in default counts as unset, so an unchanged
+`config.example.yaml` still inherits session-wide colours. The mapping is
+`primary` ← `accent`, `foreground` ← `foreground`, `secondary` ← `muted`,
+`background` ← `background`, and `border` ← `border`.
+
+Global tokens come only from sessiond; a `ui:` block in the OSD file is
+ignored. If sessiond is absent, the namespace is unset, or the read times out,
+the local colours and defaults are used and a warning is printed on stderr.
+
+The OSD is transient: it reads tokens once per server start. Changing a token
+with `theosctl set` does not repaint an overlay that is already visible; the
+next notification picks up the new value without restarting any long-lived
+process. See [`docs/ui-tokens.md`](../docs/ui-tokens.md) for the full token
+map and change recipes.
+
 ## Niri integration
 
 Niri does not provide a synchronous layout-change callback to a keybind, so the
@@ -207,6 +237,8 @@ Slide uses layer-shell margins and does not reallocate buffers.
   content-validated before use.
 - Stale cleanup refuses to delete anything that is not a Unix socket.
 - An exclusive `flock` serializes bind/stale-cleanup races between invocations.
+- The only D-Bus use is a client-side, time-bounded `config.ui` snapshot read;
+  the OSD exposes no D-Bus service and starts no watcher.
 - No network access, no shell execution, no configuration-driven commands.
 
 ## Measured performance
@@ -217,11 +249,11 @@ benchmark suite.
 
 | Measurement | Result |
 | --- | --- |
-| Release binary | 1,418,320 bytes (1.35 MiB), stripped |
+| Release binary | 1,928,648 bytes (1.84 MiB), stripped |
 | IPC socket ready | ~9.5 ms median (8.4–9.7 ms over 10 runs) |
-| First frame submitted | ~35 ms median (35–64 ms over 3 runs) |
+| First frame submitted | ~37 ms median (36–41 ms over 3 runs) |
 | Client when server is running | ~10–11 ms wall, ~10 ms CPU, ~9 MiB max RSS |
-| Server, one 1.2 s notification | ~1.50 s wall, ~62 ms CPU, ~18.4 MiB max RSS |
+| Server, one 1.2 s notification | ~1.82 s wall, ~19.3 MiB max RSS |
 | Server RSS while visible | ~13 MiB baseline; ~18.6 MiB after 130 updates |
 | 100 concurrent updates | 431 ms total wall, 0 failures, 1 layer surface |
 | 200 sequential stress updates | < 10 s (about 2 s), 1 layer surface, clean exit |
@@ -232,9 +264,9 @@ Pango/fontconfig caches; the client fast path is roughly 10 ms.
 ## Testing
 
 Unit tests cover CLI parsing, content validation, configuration parsing and
-validation, color parsing, IPC framing/ACK/singleton/stale recovery, animation
-sampling, timerfd behavior, renderer layout/inputs/HiDPI, custom icon loading,
-and alpha compositing.
+validation, session-wide token decoding/precedence, color parsing, IPC
+framing/ACK/singleton/stale recovery, animation sampling, timerfd behavior,
+renderer layout/inputs/HiDPI, custom icon loading, and alpha compositing.
 
 ```sh
 cargo test

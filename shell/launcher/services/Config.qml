@@ -25,6 +25,8 @@ Singleton {
     property bool manualParseRequested: true
     property var manualData: ({})
     property var sessionData: ({})
+    // Global config.ui tokens, bridged separately from the launcher namespace.
+    property var uiData: ({})
 
     readonly property var builtinDefaults: ({
         appearance: {
@@ -275,8 +277,34 @@ Singleton {
         return sessionLoader.item?.status ?? "sessiond-initializing";
     }
 
-    readonly property string accentColor: data.appearance["accent-color"]
-    readonly property string foregroundColor: data.appearance["foreground-color"]
+    // A token is only "set" when it is a non-empty string. The sessiond schemas
+    // materialise their defaults in snapshots, so an app value is treated as an
+    // app-level override only when it differs from that app default; otherwise
+    // the session-wide config.ui token applies.
+    function tokenValue(value) {
+        return typeof value === "string" && value.length > 0 ? value : null;
+    }
+
+    function resolveColor(appValue, appDefault, globalValue) {
+        const app = root.tokenValue(appValue);
+        if (app !== null && app !== appDefault)
+            return app;
+        const global = root.tokenValue(globalValue);
+        if (global !== null)
+            return global;
+        return appDefault;
+    }
+
+    readonly property string accentColor: root.source === "manual"
+        ? root.resolveColor(root.manualData?.appearance?.["accent-color"],
+            root.builtinDefaults.appearance["accent-color"], null)
+        : root.resolveColor(sessionLoader.item?.canonicalValues?.["accent_color"],
+            root.builtinDefaults.appearance["accent-color"], root.uiData?.accent)
+    readonly property string foregroundColor: root.source === "manual"
+        ? root.resolveColor(root.manualData?.appearance?.["foreground-color"],
+            root.builtinDefaults.appearance["foreground-color"], null)
+        : root.resolveColor(sessionLoader.item?.canonicalValues?.["foreground_color"],
+            root.builtinDefaults.appearance["foreground-color"], root.uiData?.foreground)
     readonly property string backgroundColor: data.appearance["background-color"]
     readonly property int cornerRadius: data.appearance["corner-radius"]
     readonly property string borderColor: data.appearance["border-color"]
@@ -566,6 +594,28 @@ Singleton {
                 root.manualStatus = "manual-parse-failed";
                 root.manualStatusDetail = String(error.message || error);
                 console.warn("launcher: manual config parse failed:", root.manualStatusDetail);
+            }
+        }
+    }
+
+    // Session-wide UI tokens. This bridge is independent of config.launcher:
+    // the daemon serves config.ui, so the values hot-reload through the same
+    // snapshot + watch transport as app configuration.
+    Loader {
+        id: uiLoader
+        active: root.selectorResolved && root.source === "sessiond"
+        sourceComponent: Component {
+            SessionConfig {
+                canonicalNamespace: "config.ui"
+                localPath: ({
+                    accent: "accent",
+                    foreground: "foreground",
+                    muted: "muted",
+                    background: "background",
+                    border: "border"
+                })
+                defaults: ({})
+                onConfigDataChanged: root.uiData = configData
             }
         }
     }

@@ -142,11 +142,23 @@ theosctl set config.launcher.accent_color string:#4ade80 --wait-durable
 theosctl config flush
 ```
 
+Session-wide accent and foreground colours are shared through `config.ui`:
+
+```sh
+theosctl set config.ui.accent string:#4ade80 --wait-durable
+theosctl set config.ui.foreground string:#e6e8ef --wait-durable
+```
+
+See [`docs/ui-tokens.md`](docs/ui-tokens.md) for the token-to-component map,
+precedence rules, live-reload behavior, and troubleshooting.
+
 ---
 
 ## 8. Documentation Navigation
 
 - **Architecture & Design**: [`docs/architecture.md`](docs/architecture.md)
+- **Developer Guide**: [`docs/developer-guide.md`](docs/developer-guide.md)
+- **Session-wide UI Tokens**: [`docs/ui-tokens.md`](docs/ui-tokens.md)
 - **Configuration Contracts**: [`docs/design/config-contracts.md`](docs/design/config-contracts.md)
 - **IPC & Feedback Contracts**: [`docs/design/ipc-and-feedback-contracts.md`](docs/design/ipc-and-feedback-contracts.md)
 - **UI Design Tokens**: [`docs/design/tokens.json`](docs/design/tokens.json)

@@ -9,13 +9,14 @@
 | Window, workspace, output, and input state | Niri | Niri IPC and JSON event stream | The topbar keeps a local mirror; it does not own canonical state. |
 | Launcher configuration | Selector in `~/.config/quickshell/launcher/config.yaml` (or `LAUNCHER_CONFIG`) | `manual`: that YAML only; `sessiond`: D-Bus namespace `config.launcher` | The same selector file is consulted in both modes, but local values are authoritative only in `manual mode`. |
 | Topbar configuration | Selector in `~/.config/quickshell/topbar/config.yaml` (or `TOPBAR_CONFIG`) | `manual`: that YAML only; `sessiond`: D-Bus namespace `config.quickshell_topbar` | Module-level `options` remain owned by their QML modules. |
-| OSD configuration | `~/.config/osd/config.yaml` or `osd --config PATH` | YAML read once per invocation | `osd` does not use sessiond and has no hot reload. |
-| Session configuration | `theos-sessiond` | D-Bus `org.theos.Session1` | Only `config.launcher` and `config.quickshell_topbar` ship as component schemas. |
+| OSD configuration | `~/.config/osd/config.yaml` or `osd --config PATH` | YAML read once per OSD server start; `config.ui` read from sessiond at the same point | Non-colour settings and per-component colour overrides stay local. Session-wide `accent`, `foreground`, `muted`, `background`, and `border` come from sessiond. |
+| Session configuration | `theos-sessiond` | D-Bus `org.theos.Session1` | Only `config.launcher`, `config.quickshell_topbar`, and the session-wide `config.ui` token schema ship as component schemas. |
+| Session-wide UI tokens | `theos-sessiond` | D-Bus namespace `config.ui` | Launcher and topbar consume `accent` and `foreground`; `osd` consumes `accent`, `foreground`, `muted`, `background`, and `border`. Unused tokens remain declared in the schema. |
 | Launcher UI state | Launcher `Controller` / `Catalog` / `PersistentProperties` | In-process QML state | Never moved into sessiond. |
 | Topbar UI state | Topbar `Config`, `Niri`, module items | In-process QML state | Includes reveal/fullscreen mirror, tooltips, and module options. |
 | OSD lifecycle state | `osd` process | Timerfd, animation phase, socket singleton | Transient; exits after feedback fades. |
 
-There is no global settings UI and no cross-component configuration schema. Niri and `osd` continue to own their own files.
+There is no global settings UI. `config.ui` is a session-wide token namespace rather than a settings file: clients read it through sessiond and apply only the tokens they support. Niri continues to own its file. `osd` keeps its local file for geometry, typography, icon, and animation, plus per-component colour overrides, but resolves session-wide colour tokens through sessiond.
 
 ## 2. Selector and precedence
 
@@ -231,21 +232,29 @@ sessiond validates canonical values against the schema. The launcher bridge addi
 For each loaded module:
 
 ```text
-module options[key] > parent style key > module QML default
+module options[key] > app style override > global config.ui token > module QML default
 ```
 
 Only style keys actually supplied by the parent are forwarded. Missing keys stay absent so the module's own QML default remains authoritative. This is why module defaults and canonical style keys can legitimately coexist.
 
+`accent` and `foreground` also inherit the session-wide `config.ui` token in `sessiond` mode. Because sessiond materialises the app schema default in every snapshot, an app value equal to that default is treated as "inherit", so the global token applies until the user sets a distinct app-level override. The same resolution rule is used by the launcher.
+
 ## 7. OSD contract
 
-`osd` is independent:
+`osd` keeps a small local file and inherits session-wide colour tokens:
 
 - Config path: `$XDG_CONFIG_HOME/osd/config.yaml`, `$HOME/.config/osd/config.yaml`, or `--config PATH`.
-- YAML is read once before IPC; there is no watcher and no hot reload.
-- All fields are optional; invalid or wrong-typed values warn on stderr and fall back to that field's default.
+- The YAML file owns every non-colour field and may override individual colours. It is read once when a process becomes the OSD server; there is no file watcher.
+- Session-wide tokens are read from `config.ui` through one `theos-sessiond` `GetSnapshot` call, bounded to 500 ms. This happens only in the process that owns the surface. A later invocation that merely forwards an update over the Unix socket makes no D-Bus call.
+- Colour precedence is: a distinct local `colors.*` value, then the `config.ui` token, then the built-in default. A local value equal to the built-in default counts as unset, because `config.example.yaml` spells out those defaults; this lets global tokens reach an unchanged local file.
+- Token mapping: `colors.primary` ← `config.ui.accent`, `colors.foreground` ← `config.ui.foreground`, `colors.secondary` ← `config.ui.muted`, `colors.background` ← `config.ui.background`, `colors.border` ← `config.ui.border`.
+- `ui:` inside the OSD YAML file is ignored. Session-wide tokens have exactly one source: sessiond.
+- A missing daemon, an unavailable namespace, or a timeout warns on stderr and falls back to the local colour layer and defaults.
+- `osd` is transient. It reads tokens once per server start, so a visible overlay is not repainted by `theosctl set`; the next notification picks up the new values without restarting any daemon.
+- All fields are optional; invalid or wrong-typed values warn on stderr and fall back to that field's next layer or default.
 - Defaults include colors `#20232B`, `#E6E8EF`, `#89B4FA`, `#A6ADC8`, `#313543`; font `Sans` at 30/14 px; panel 300×90 with radius 14; animation `fade` for 180 ms; visible timer 1200 ms.
 - Geometry is clamped during validation (radius ≤ height/2, icon size ≤ container, animation ≤ 5000 ms, timer ≤ 60000 ms).
-- No D-Bus dependency, no sessiond namespace, and no shell execution from configuration.
+- `osd` has no D-Bus service, no token watcher, and no shell execution from configuration. Its only D-Bus use is the bounded client read above.
 
 ## 8. Known discrepancies (Phase 0 backlog)
 
@@ -255,7 +264,6 @@ These were recorded, not fixed, in Phase 0:
 2. **OSD animation key.** Documentation and `config.example.yaml` use `animation.kind`; `osd/src/config.rs` deserializes `animation.type`. A user setting `kind: slide` is silently ignored because the default remains `fade`.
 3. **Launcher feature enforcement.** `power_enabled` is resolved and reported but is not used by `Controller.setView()` gating. `Catalog.toggleFavorite()` has no caller.
 4. **Topbar option usage.** `modules.wifi.show-ssid` is mapped and defaulted but no longer used by the rendered Wi-Fi text or tooltip.
-5. **Documentation drift.** Some sessiond documents describe OSD as a sessiond client and describe daemon support as absent; both contradict current source. Phase 1 will correct documentation without changing interfaces.
 
 ### Phase 1 resolved
 
@@ -264,6 +272,7 @@ These were recorded, not fixed, in Phase 0:
 3. `activeViews` and `activeBottomActions` filter the power view/action when `power_enabled` is false, and the favorite toggle has a production control path through `Controller.toggleFavorite()` and `qs ipc call launcher favorite`.
 4. `modules.wifi.show-ssid` now controls the Wi-Fi tooltip while the signal glyph remains independent.
 5. Sessiond documentation now names both shipped schemas and the provided daemon, activation file, systemd unit, and installer.
+6. `osd` now consumes `config.ui` colours through sessiond (`GetSnapshot`, 500 ms bound) while retaining local YAML for non-colour settings and per-component colour overrides. A local `ui:` block is no longer read.
 
 ## 9. Verification notes
 

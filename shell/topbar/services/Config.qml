@@ -21,6 +21,8 @@ Singleton {
     property bool manualParseRequested: true
     property var manualData: ({})
     property var sessionData: ({})
+    // Global config.ui tokens, bridged separately from the topbar namespace.
+    property var uiData: ({})
     property var loadedModules: ({})
 
     readonly property var builtinDefaults: ({
@@ -115,12 +117,34 @@ Singleton {
 
     // Only keys actually supplied by the parent are forwarded. Missing keys
     // stay absent so each module's own QML default remains authoritative.
+    // Accent and foreground additionally inherit the session-wide config.ui
+    // token when the app namespace carries only its own default value.
+    function tokenValue(value) {
+        return typeof value === "string" && value.length > 0 ? value : null;
+    }
+
+    function resolveStyleToken(key, value) {
+        if (key !== "accent" && key !== "foreground")
+            return value;
+        const appDefault = root.builtinDefaults.style[key];
+        const app = root.tokenValue(value);
+        if (app !== null && app !== appDefault)
+            return app;
+        if (root.source === "sessiond") {
+            const global = root.tokenValue(root.uiData?.[key]);
+            if (global !== null)
+                return global;
+        }
+        return appDefault;
+    }
+
     function styleFor(name) {
-        const source = data.style ?? ({});
+        const style = data.style ?? ({});
         const out = {};
         for (const key of Object.keys(root.styleKeys)) {
-            if (Object.prototype.hasOwnProperty.call(source, key))
-                out[root.styleKeys[key]] = source[key];
+            if (!Object.prototype.hasOwnProperty.call(style, key))
+                continue;
+            out[root.styleKeys[key]] = root.resolveStyleToken(key, style[key]);
         }
         return out;
     }
@@ -228,6 +252,28 @@ Singleton {
                 root.manualStatus = "manual-parse-failed";
                 root.manualStatusDetail = String(e.message || e);
                 console.warn("topbar: manual config parse failed:", root.manualStatusDetail);
+            }
+        }
+    }
+
+    // Session-wide UI tokens. This bridge is independent of the topbar
+    // namespace: the daemon serves config.ui, so the values hot-reload through
+    // the same snapshot + watch transport as app configuration.
+    Loader {
+        id: uiLoader
+        active: root.selectorResolved && root.source === "sessiond"
+        sourceComponent: Component {
+            SessionConfig {
+                canonicalNamespace: "config.ui"
+                localPath: ({
+                    accent: "accent",
+                    foreground: "foreground",
+                    muted: "muted",
+                    background: "background",
+                    border: "border"
+                })
+                defaults: ({})
+                onConfigDataChanged: root.uiData = configData
             }
         }
     }

@@ -38,7 +38,10 @@ Item {
     readonly property int retryDelayMs: 1000
     readonly property int transportTimeoutMs: 5000
 
-    readonly property var localPath: ({
+    // Canonical snake_case keys mapped to nested local paths. A caller may
+    // assign a different map to bridge another namespace (for example the
+    // global config.ui tokens, whose keys are already flat).
+    property var localPath: ({
         height: "bar.height",
         font: "bar.font",
         width_tolerance: "bar.width-tolerance",
@@ -143,8 +146,15 @@ Item {
                 && value >= 0.0 && value <= 10.0;
         case "battery_low_threshold":
             return Number.isInteger(value) && value >= 0 && value <= 100;
-        case "foreground":
         case "accent":
+        case "foreground":
+            // Also used by the global config.ui bridge, where an empty string
+            // means "unset" and must be accepted.
+            return typeof value === "string" && value.length <= 64;
+        case "muted":
+        case "background":
+        case "border":
+            return typeof value === "string" && value.length <= 64;
         case "tooltip_background":
         case "tooltip_foreground":
             return typeof value === "string" && value.length > 0 && value.length <= 64;

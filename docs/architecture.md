@@ -282,14 +282,23 @@ to the same `style.*` local paths. `qs ipc -c topbar call topbar moduleStyle
 | `~/.config/quickshell/launcher/config.yaml` | Quickshell launcher (selector; manual source) | YAML | `LAUNCHER_CONFIG` |
 | `config.quickshell_topbar` in `theos-sessiond` | Canonical top bar settings | D-Bus values + schema | `theosctl get/watch` |
 | `config.launcher` in `theos-sessiond` | Canonical launcher settings | D-Bus values + schema | `theosctl get/watch` |
+| `config.ui` in `theos-sessiond` | Session-wide UI colour tokens | D-Bus values + schema | `theosctl get/watch` |
 | `~/.config/osd/config.yaml` | `osd` | YAML | `osd --config PATH` |
 
-There is no global settings UI and no cross-component schema: Niri and `osd`
-keep their own files. The top bar and launcher may each delegate their settings
-to sessiond, but only through their own canonical namespace. Module-level
-options remain owned by their QML modules and are passed unchanged through
-`Config.optionsFor(name)`. Launcher keys cover the existing appearance,
-background, window, content, and feature groups plus the complete Phase 8
+There is no global settings UI. `config.ui` is a cross-component token
+namespace rather than a settings file: clients read it through sessiond and
+apply only the tokens they support. The token-to-component map, precedence
+rules, and live-update behavior are in
+[`docs/ui-tokens.md`](ui-tokens.md); [`docs/developer-guide.md`](developer-guide.md)
+covers the sessiond workflow and client integration. Niri keeps its own file.
+`osd` keeps its YAML for geometry, typography, icon, animation, and
+per-component colour overrides, and reads session-wide colour tokens from
+`config.ui`. The top bar
+and launcher may each delegate their settings to sessiond through their own
+canonical namespace. Module-level options remain owned by their QML modules and
+are passed unchanged through `Config.optionsFor(name)`. Launcher keys cover the
+existing appearance, background, window, content, and feature groups plus the
+complete Phase 8
 `visual:*` token set listed in `sessiond/schemas/config.launcher.json`; the
 shipped `config.yaml` mirrors them under its `visual:` block.
 
@@ -344,10 +353,10 @@ configuration directory.
 | `shell/launcher/**` | `~/.config/quickshell/launcher/**` | symlink | skipped unless `FORCE=1` |
 
 `make install-sessiond` additionally installs both daemon binaries, the D-Bus
-activation file, the systemd user unit, and both schemas
-(`config.quickshell_topbar.json` and `config.launcher.json`) into
-`$XDG_DATA_HOME/theos/schemas.d/`. The generated service files start the daemon
-with `--system-schema-dir` pointing at that directory.
+activation file, the systemd user unit, and the component schemas
+(`config.launcher.json`, `config.quickshell_topbar.json`, and
+`config.ui.json`) into `$XDG_DATA_HOME/theos/schemas.d/`. The generated service
+files start the daemon with `--system-schema-dir` pointing at that directory.
 
 `FORCE=1` moves an existing destination to
 `<destination>.bak.YYYYMMDD-HHMMSS` before replacing it. Re-running the install

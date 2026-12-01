@@ -5,7 +5,7 @@
 ## 1. Scope and principles
 
 - Each component owns its transport. There is no universal message bus wrapper and no new daemon in this specification.
-- `sessiond` is optional. Launcher and topbar have manual modes that never start a sessiond bridge; Niri and `osd` do not use sessiond at all.
+- `sessiond` is optional. Launcher and topbar have manual modes that never start a sessiond bridge; Niri does not use sessiond. `osd` reads `config.ui` once per server start and uses its local YAML/defaults when sessiond is unavailable.
 - A **persistent** value survives the current process lifetime: user configuration, schema defaults, and daemon-managed overrides.
 - A **transient** value exists only while its owning process is alive: launcher view/selection state, topbar reveal state, Niri mirrors, and OSD content.
 - **stale** is a reserved state name for data retained past its verified lifetime. It is not currently rendered as a distinct visual state. Reporting staleness is Phase 1 work, not a Phase 0 behavior change.
@@ -22,6 +22,7 @@
 | Topbar control | Quickshell IPC | `qs ipc call topbar <function> [args]` | Resident with shell | Topbar `shell.qml` / `Config` |
 | Niri state | Niri IPC JSON stream | `niri msg --json event-stream` | Resident with topbar | Niri |
 | Niri actions | Niri IPC commands | `niri msg action …` | One-shot | Niri |
+| OSD UI tokens | Session D-Bus, client only | `org.theos.Session1` `GetSnapshot(["config.ui"])` | One bounded call per OSD server start | `sessiond` |
 | OSD updates | Unix stream socket | `$XDG_RUNTIME_DIR/osd/osd.sock` | Server exits after fade | `osd` process |
 
 ## 3. sessiond D-Bus contract
@@ -156,7 +157,7 @@ Wi-Fi is a separate exception: the module runs `nmcli` on a configurable interva
 
 ## 8. OSD socket contract
 
-`osd` **does not use sessiond**. It has no D-Bus service, no watcher, and no Quickshell bridge.
+`osd` owns its Unix socket. It also makes one client-side D-Bus read of `config.ui` when it becomes the server, bounded to 500 ms; it has no D-Bus service, no watcher, and no Quickshell bridge.
 
 Producer form:
 
@@ -172,6 +173,8 @@ osd [--config PATH] keyboard-layout <ACRONYM> <FULL_NAME>
 - The server writes a one-byte `ACK_OK` acknowledgement. A client that does not receive it reports `Unconfirmed`; it may retry once because updates are idempotent, but it must not unlink a live socket.
 - The server coalesces queued updates and normally applies the last one. Its input region is empty and keyboard interactivity is `None`.
 - Lifecycle phases are `Waiting`, `Visible`, `Hiding`, and `Done`; one `timerfd` drives animation and visibility expiry. Invalid config fields warn on stderr and fall back to field defaults; unreadable custom icons fall back to the built-in keyboard glyph.
+- Colour precedence is local `colors.*` (when distinct from the built-in default), then the `config.ui` token, then the default. `accent`, `foreground`, `muted`, `background`, and `border` map to `primary`, `foreground`, `secondary`, `background`, and `border`. A local `ui:` block is ignored; session-wide tokens have one source.
+- A visible overlay is not repainted by a token change. `osd` is transient, so the next notification starts a server that reads the current tokens. A daemon timeout or unset namespace leaves the local/default colour layer in place and warns on stderr.
 
 OSD content is transient: it is supplied by the caller, replaced by later updates, and expires after the configured visible duration. No retained OSD mirror is published and no value is made persistent by this contract.
 
@@ -189,5 +192,5 @@ OSD content is transient: it is supplied by the caller, replaced by later update
 - Separate OSD/Niri transport failure from normal `unavailable` presentation.
 - Decide whether to add bounded Niri event-stream reconnect and stale markers.
 - Align launcher enum validation across manual and canonical modes without changing key names.
-- Correct documentation drift around optional sessiond deployment and OSD ownership.
+- Keep the optional-sessiond and OSD ownership wording aligned with the bounded `config.ui` client read.
 - Decide whether any feedback state needs a visual token; do not add tokens merely for symmetry.

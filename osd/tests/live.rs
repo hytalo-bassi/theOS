@@ -124,6 +124,8 @@ fn base_command(env: &LiveEnv, config: &Path) -> Command {
         .env("WAYLAND_DISPLAY", &env.display)
         .env("HOME", &env.home)
         .env_remove("WAYLAND_SOCKET")
+        // Keep the OSD hermetic: never read the user's real `config.ui`.
+        .env_remove("DBUS_SESSION_BUS_ADDRESS")
         .arg("--config")
         .arg(config)
         .stdin(Stdio::null())

@@ -87,11 +87,11 @@ Optional `icon.path` may point to a local PNG or SVG. The loader:
 - centers and preserves aspect ratio on a transparent surface;
 - warns and falls back to the built-in drawing on any read, decode, size, or rasterization failure.
 
-The OSD does not execute commands from icon configuration and does not use sessiond.
+The OSD does not execute commands from icon configuration. It reads session-wide colour tokens from sessiond, but icon resolution remains local and independent of that transport.
 
 ## 6. Boundaries and Phase 1 review points
 
-- Do not introduce a shared icon runtime or make sessiond mandatory for icon resolution.
+- Do not introduce a shared icon runtime or make sessiond part of icon resolution; it supplies colour tokens only.
 - Do not require OSD to resolve freedesktop theme names; its local file-or-built-in contract is deliberately small.
 - Keep launcher and topbar icon defaults independent even where both use FiraCode Nerd Font.
 - Decide in Phase 1 whether the unused topbar `Icons` resolver should be wired to modules, simplified, or left as an optional extension point.

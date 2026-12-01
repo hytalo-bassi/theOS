@@ -13,6 +13,7 @@ mod ipc;
 mod keyboard_layout;
 mod osd;
 mod renderer;
+mod sessiond;
 mod wayland;
 
 use std::path::{Path, PathBuf};
@@ -63,11 +64,6 @@ fn run(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let home = home_dir();
     let config_path = config_override.unwrap_or_else(|| config::default_path(&home));
-    let (config, warnings) = config::load(&config_path, &home);
-    for warning in warnings {
-        eprintln!("osd: warning: {warning}");
-    }
-    debug_log!("loaded configuration from {}", config_path.display());
 
     let paths = ipc::SocketPaths::from_env()?;
     match ipc::deliver(&content, &paths)? {
@@ -76,6 +72,23 @@ fn run(
             Ok(())
         }
         Delivery::Server(server) => {
+            // Only the process that owns the surface needs colours. Reading
+            // sessiond here keeps the common update path free of D-Bus calls.
+            let ui = match sessiond::fetch() {
+                Ok(tokens) => tokens,
+                Err(error) => {
+                    eprintln!(
+                        "osd: warning: session-wide UI tokens unavailable ({error}); \
+                         using the configuration file and defaults"
+                    );
+                    sessiond::UiTokens::default()
+                }
+            };
+            let (config, warnings) = config::load_with_ui(&config_path, &home, &ui);
+            for warning in warnings {
+                eprintln!("osd: warning: {warning}");
+            }
+            debug_log!("loaded configuration from {}", config_path.display());
             osd::run(content, config, server)?;
             Ok(())
         }
