@@ -1,9 +1,0 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.23s
-     Running unittests src/lib.rs (sessiond/target/debug/build/theos-sessiond/38cf52be40dba756/out/theos_sessiond-38cf52be40dba756)
-
-running 2 tests
-test watch::tests::debounce_extends_until_the_maximum_delay ... ok
-test watch::tests::only_config_file_events_trigger_reload ... ok
-
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 79 filtered out; finished in 0.00s
-

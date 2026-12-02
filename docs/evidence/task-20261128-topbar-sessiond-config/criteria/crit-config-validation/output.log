@@ -1,9 +1,0 @@
-make[1]: Entering directory '/home/hymb/Documents/theOS'
-ok: osd/config.example.yaml
-ok: shell/topbar/config.yaml
-ok: /home/hymb/Documents/theOS/scripts/install-file.sh
-ok: scripts/migrate-topbar-config.sh
-ok: scripts/agent/check-topbar-sessiond.sh
-ok: niri/scripts/layout-switch-osd
-ok: niri/config.kdl
-make[1]: Leaving directory '/home/hymb/Documents/theOS'

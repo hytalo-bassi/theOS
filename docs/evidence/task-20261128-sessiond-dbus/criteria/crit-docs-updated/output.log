@@ -1,3 +1,0 @@
-Phase 3 D-Bus API is implemented as a thin façade over that engine, and
-Status: research and planning report. Phase 1 implementation is tracked separately; Phase 2 persistence is tracked separately; Phase 3 D-Bus API is tracked separately. This document remains the research artifact and does not itself describe the engine code.
-DOC_STATUS_UPDATED

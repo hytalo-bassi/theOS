@@ -1,0 +1,12 @@
+[submodule "osd"]
+	path = osd
+	url = git@github.com:hytalo-bassi/osd.git
+[submodule "sessiond"]
+	path = sessiond
+	url = git@github.com:hytalo-bassi/sessiond.git
+[submodule "wallctl"]
+	path = wallctl
+	url = git@github.com:hytalo-bassi/wallctl.git
+[submodule "wallctl-renderer"]
+	path = wallctl-renderer
+	url = git@github.com:hytalo-bassi/wallctl-renderer.git

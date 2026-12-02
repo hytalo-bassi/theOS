@@ -1,9 +1,0 @@
-crit-watcher-debounce-unit: pass
-crit-directory-watcher-and-atomic-replacement: pass
-crit-debounce-and-no-op: pass
-crit-invalid-reload-and-shadowing: pass
-crit-deleted-config-and-watcher-recovery: pass
-crit-coverage: pass
-crit-earlier-phase-regression: pass
-crit-build-quality: pass
-crit-docs-updated: pass

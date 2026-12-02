@@ -1,9 +1,0 @@
-task-20261128-sessiond-dbus-activation/crit-activation-definition/crit-activation-definition: pass
-task-20261128-sessiond-dbus-activation/crit-theosctl-activation/crit-theosctl-activation: pass
-task-20261128-sessiond-dbus-activation/crit-name-ownership/crit-name-ownership: pass
-task-20261128-sessiond-dbus-activation/crit-activation-failure/crit-activation-failure: pass
-task-20261128-sessiond-dbus-activation/crit-reactivation/crit-reactivation: pass
-task-20261128-sessiond-dbus-activation/crit-build-quality/crit-build-quality: pass
-task-20261128-sessiond-dbus-activation/crit-docs-updated/crit-docs-updated: pass
-task-20261128-sessiond-dbus-activation/crit-full-regression/crit-full-regression: pass
-STATUS: VERIFIED COMPLETE

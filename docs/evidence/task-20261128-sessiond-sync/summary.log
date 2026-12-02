@@ -1,9 +1,0 @@
-crit-sync-state-machine: pass
-crit-sync-initialization: pass
-crit-sync-chains-and-gaps: pass
-crit-sync-restart-and-reconnect: pass
-crit-cross-phase-workflows: pass
-crit-coverage: pass
-crit-earlier-phase-regression: pass
-crit-build-quality: pass
-crit-docs-updated: pass

@@ -1,8 +1,0 @@
-task-20261128-sessiond-user-documentation/crit-cli-manual/crit-cli-manual: pass
-task-20261128-sessiond-user-documentation/crit-cli-behavior/crit-cli-behavior: pass
-task-20261128-sessiond-user-documentation/crit-user-guide/crit-user-guide: pass
-task-20261128-sessiond-user-documentation/crit-use-cases/crit-use-cases: pass
-task-20261128-sessiond-user-documentation/crit-limitations/crit-limitations: pass
-task-20261128-sessiond-user-documentation/crit-readme-index/crit-readme-index: pass
-task-20261128-sessiond-user-documentation/crit-no-regression/crit-no-regression: pass
-STATUS: VERIFIED COMPLETE

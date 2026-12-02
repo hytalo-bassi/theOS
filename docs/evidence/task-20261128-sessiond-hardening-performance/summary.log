@@ -1,9 +1,0 @@
-crit-failure-scenarios: pass
-crit-resource-limits: pass
-crit-snapshot-cache-correctness: pass
-crit-performance-measurements: pass
-crit-optimization-recorded: pass
-crit-coverage: pass
-crit-earlier-phase-regression: pass
-crit-build-quality: pass
-crit-docs-updated: pass

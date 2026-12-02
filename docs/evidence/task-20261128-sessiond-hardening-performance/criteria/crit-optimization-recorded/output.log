@@ -1,3 +1,0 @@
-The snapshot p95 fell from 6060 µs to 2763 µs. The cache adds a bounded second
-struct SnapshotCache {
-SNAPSHOT_OPTIMIZATION_RECORDED

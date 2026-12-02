@@ -1,8 +1,0 @@
-crit-library-tests: pass
-crit-integration-tests: pass
-crit-value-and-layers: pass
-crit-schema-validation: pass
-crit-ownership: pass
-crit-mutations-revisions: pass
-crit-no-dbus: fail
-crit-docs-updated: pass

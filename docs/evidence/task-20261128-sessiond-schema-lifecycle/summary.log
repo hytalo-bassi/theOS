@@ -1,9 +1,0 @@
-crit-registration-and-ownership: pass
-crit-migration-and-custom-keys: pass
-crit-namespace-states: pass
-crit-presence-and-metadata-signals: pass
-crit-schema-persistence: pass
-crit-coverage: pass
-crit-earlier-phase-regression: pass
-crit-build-quality: pass
-crit-docs-updated: pass

@@ -1,8 +1,0 @@
-task-20261128-sessiond-cli/crit-cli-parsing-help/crit-cli-parsing-help: pass
-task-20261128-sessiond-cli/crit-cli-service-commands/crit-cli-service-commands: pass
-task-20261128-sessiond-cli/crit-cli-json-and-errors/crit-cli-json-and-errors: pass
-task-20261128-sessiond-cli/crit-cli-watch/crit-cli-watch: pass
-task-20261128-sessiond-cli/crit-earlier-phase-regression/crit-earlier-phase-regression: pass
-task-20261128-sessiond-cli/crit-build-quality/crit-build-quality: pass
-task-20261128-sessiond-cli/crit-docs-updated/crit-docs-updated: pass
-STATUS: VERIFIED COMPLETE

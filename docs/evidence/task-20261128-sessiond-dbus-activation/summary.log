@@ -1,8 +1,0 @@
-crit-activation-definition: pass
-crit-theosctl-activation: pass
-crit-name-ownership: pass
-crit-activation-failure: pass
-crit-reactivation: pass
-crit-build-quality: pass
-crit-docs-updated: pass
-crit-full-regression: pass

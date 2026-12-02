@@ -1,9 +1,0 @@
-crit-daemon-binary: pass
-crit-independent-process: pass
-crit-name-acquisition: pass
-crit-sigterm-shutdown: pass
-crit-sigint-shutdown: pass
-crit-startup-ordering: pass
-crit-build-quality: pass
-crit-docs-updated: pass
-crit-full-regression: pass

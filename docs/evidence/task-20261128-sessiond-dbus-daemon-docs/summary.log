@@ -1,9 +1,0 @@
-crit-guide-sections: pass
-crit-daemon-lifecycle: pass
-crit-dbus-protocol: pass
-crit-user-operations: pass
-crit-application-integration: pass
-crit-documentation-index: pass
-crit-shell-examples: pass
-crit-private-bus-smoke: pass
-crit-no-stale-claims: pass
