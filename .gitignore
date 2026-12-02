@@ -1,2 +1,3 @@
 # Rust build artifacts
-/osd/target/
+**/target/**
+**/__pycache__/**
