@@ -4,7 +4,8 @@
 #   make build          Build the Rust OSD in release mode
 #   make build-sessiond Build the standalone session daemon in release mode
 #   make test           Run Rust tests and validate configuration/scripts
-#   make install        Install the OSD binary and link the desktop configuration
+#   make install        Install the OSD binary, link configuration, and install icon theme
+#   make install-icons  Install or update default icon theme under /usr/share or local share
 #   make install-sessiond Install the daemon, D-Bus activation file, and user unit
 #   make clean          Remove generated Rust build artifacts
 #   make check-config   Validate YAML, scripts, and Niri configuration only
@@ -40,7 +41,8 @@ OSD_EXAMPLE := osd/config.example.yaml
 
 SESSIOND_MANIFEST := sessiond/Cargo.toml
 SESSIOND_INSTALL := sessiond/scripts/install.sh
-DATA_HOME ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)
+DATA_HOME ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(PREFIX)/share)
+ICON_DIR ?= $(DATA_HOME)/theos/icons
 DBUS_SERVICES_DIR ?= $(DATA_HOME)/dbus-1/services
 SYSTEMD_USER_DIR ?= $(DATA_HOME)/systemd/user
 SCHEMA_DIR ?= $(DATA_HOME)/theos/schemas.d
@@ -54,14 +56,24 @@ QS_LAUNCHER_DEST := $(CONFIG_HOME)/quickshell/launcher
 
 INSTALL_FILE := $(CURDIR)/scripts/install-file.sh
 
-.PHONY: all build build-sessiond test check-config install install-sessiond clean help
+.PHONY: all build build-sessiond test check-config install install-sessiond install-icons clean help
 
 all: build
 
 build:
+	@if [ "$$({ id -u; } 2>/dev/null || echo 1)" -eq 0 ]; then \
+		echo "error: do not run 'make build' under root / sudo." >&2; \
+		echo "Run 'make build' as your regular user." >&2; \
+		exit 1; \
+	fi
 	$(CARGO) build --release --locked --manifest-path "$(OSD_MANIFEST)"
 
 build-sessiond:
+	@if [ "$$({ id -u; } 2>/dev/null || echo 1)" -eq 0 ]; then \
+		echo "error: do not run 'make build-sessiond' under root / sudo." >&2; \
+		echo "Run 'make build-sessiond' as your regular user." >&2; \
+		exit 1; \
+	fi
 	$(CARGO) build --release --locked --manifest-path "$(SESSIOND_MANIFEST)"
 
 test: check-config
@@ -106,9 +118,9 @@ check-config:
 		echo "note: niri not found; skipped Niri configuration validation"; \
 	fi
 
-install: build
-	install -Dm755 "$(OSD_BIN)" "$(BINDIR)/osd"
-	@echo "ok: $(BINDIR)/osd"
+install: build install-icons
+	install -Dm755 "$(OSD_BIN)" "$(DESTDIR)$(BINDIR)/osd"
+	@echo "ok: $(DESTDIR)$(BINDIR)/osd"
 	@if [ -e "$(CONFIG_HOME)/osd/config.yaml" ]; then \
 		if [ "$(FORCE)" = "1" ]; then \
 			backup="$(CONFIG_HOME)/osd/config.yaml.bak.$$(date +%Y%m%d-%H%M%S)"; \
@@ -142,6 +154,30 @@ install: build
 		FORCE=$(FORCE) "$(INSTALL_FILE)" "$$src" "$(QS_LAUNCHER_DEST)/$$rel"; \
 	done < "$$tmp"
 
+install-icons:
+	@target_dir="$(DESTDIR)$(ICON_DIR)/theos-default"; \
+	parent_dir="$$(dirname "$$target_dir")"; \
+	mkdir -p "$$parent_dir" 2>/dev/null || true; \
+	if [ -w "$$parent_dir" ] || [ "$(shell id -u)" -eq 0 ]; then \
+		mkdir -p "$$target_dir"; \
+		set -e; tmp=$$(mktemp); trap 'rm -f "$$tmp"' 0; \
+		find icons/theos-default -type f -print > "$$tmp"; \
+		while IFS= read -r src; do \
+			rel=$${src#icons/theos-default/}; \
+			install -Dm644 "$$src" "$$target_dir/$$rel"; \
+			echo "install: $$target_dir/$$rel"; \
+		done < "$$tmp"; \
+	elif command -v sudo >/dev/null 2>&1; then \
+		echo "Elevation required to install icons to $(ICON_DIR) (using sudo)..."; \
+		sudo $(MAKE) install-icons DESTDIR="$(DESTDIR)" ICON_DIR="$(ICON_DIR)" DATA_HOME="$(DATA_HOME)"; \
+	elif command -v doas >/dev/null 2>&1; then \
+		echo "Elevation required to install icons to $(ICON_DIR) (using doas)..."; \
+		doas $(MAKE) install-icons DESTDIR="$(DESTDIR)" ICON_DIR="$(ICON_DIR)" DATA_HOME="$(DATA_HOME)"; \
+	else \
+		echo "error: root privileges required to write to $$parent_dir" >&2; \
+		exit 1; \
+	fi
+
 install-sessiond: build-sessiond
 	BIN_SOURCE=sessiond/target/release \
 	DESTDIR="$(DESTDIR)" \
@@ -166,7 +202,8 @@ help:
 		'  build         Build the Rust OSD in release mode' \
 		'  build-sessiond Build the standalone session daemon in release mode' \
 		'  test          Run Rust tests and validate configuration/scripts' \
-		'  install       Install the OSD binary and link desktop configuration' \
+		'  install       Install the OSD binary, link configuration, and install icon theme' \
+		'  install-icons Install or update default icon theme under /usr/share or local share' \
 		'  install-sessiond Install daemon, D-Bus activation file, and user unit' \
 		'  clean         Remove generated Rust build artifacts' \
 		'  check-config  Validate YAML, scripts, and Niri configuration only' \
