@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:dip="urn:dip:1"
+     viewBox="0 0 64 64" xmlns:c2pa="http://c2pa.org/manifest">
+  <title>Keyboard layout</title>
+
+  <!-- Keyboard outline -->
+  <rect x="4" y="13" width="56" height="38" rx="6"
+        fill="none"
+        stroke="#E9E8DF"
+        stroke-width="3.5"
+        dip:bind="color"
+        dip:target="stroke" />
+
+  <!-- Layout acronym -->
+  <g fill="#E9E8DF" dip:bind="color" dip:target="fill">
+    <text x="32" y="40.5"
+          text-anchor="middle"
+          font-family="Inter, 'Helvetica Neue', Arial, sans-serif"
+          font-size="23"
+          font-weight="400"
+          dip:bind="layout"
+          dip:target="text">EN</text>
+  </g>
+</svg>

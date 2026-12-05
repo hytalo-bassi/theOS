@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:dip="urn:dip:1"
+     viewBox="0 0 64 64" xmlns:c2pa="http://c2pa.org/manifest">
+  <title>Clock</title>
+
+  <!-- Face -->
+  <circle cx="32" cy="32" r="26" fill="none" stroke="#E9E8DF" stroke-width="3.5"
+          dip:bind="color" dip:target="stroke" />
+
+  <!-- Hands (drawn pointing to 12 o'clock) -->
+  <g fill="none" stroke="#E9E8DF" stroke-linecap="round" dip:bind="color" dip:target="stroke">
+    <g stroke-width="4">
+      <path d="M32 32 V20" dip:bind="hour_angle" dip:target="rotate" dip:origin="32 32" />
+    </g>
+    <g stroke-width="3">
+      <path d="M32 32 V13" dip:bind="minute_angle" dip:target="rotate" dip:origin="32 32" />
+    </g>
+    <g stroke-width="1.5" opacity="0.7">
+      <path d="M32 36 V11" dip:bind="second_angle" dip:target="rotate" dip:origin="32 32" />
+    </g>
+  </g>
+
+  <!-- Center cap -->
+  <g fill="#E9E8DF" dip:bind="color" dip:target="fill">
+    <circle cx="32" cy="32" r="3" />
+  </g>
+</svg>

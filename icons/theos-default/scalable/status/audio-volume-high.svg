@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:dip="urn:dip:1"
+     viewBox="0 0 64 64" xmlns:c2pa="http://c2pa.org/manifest">
+  <title>Volume</title>
+
+  <!-- Speaker -->
+  <path d="M8 25 H17 L30 14 V50 L17 39 H8 Z"
+        fill="#E9E8DF"
+        dip:bind="color"
+        dip:target="fill" />
+
+  <!-- Sound waves (hidden while muted) -->
+  <g dip:bind="muted" dip:target="visibility" dip:equals="false">
+    <g fill="none"
+       stroke="#E9E8DF"
+       stroke-width="3.5"
+       stroke-linecap="round"
+       dip:bind="color"
+       dip:target="stroke">
+      <path d="M39 23 A12 12 0 0 1 39 41"
+            dip:bind="level"
+            dip:target="opacity"
+            dip:output-min="0.3"
+            dip:output-max="1" />
+      <path d="M46 15 A22 22 0 0 1 46 49"
+            dip:bind="level"
+            dip:target="opacity"
+            dip:output-min="0.12"
+            dip:output-max="1" />
+    </g>
+  </g>
+
+  <!-- Mute cross -->
+  <g fill="none"
+     stroke="#E9E8DF"
+     stroke-width="3.5"
+     stroke-linecap="round"
+     dip:bind="color"
+     dip:target="stroke">
+    <path d="M40 24 L53 40 M53 24 L40 40"
+          dip:bind="muted"
+          dip:target="visibility"
+          dip:equals="true" />
+  </g>
+</svg>

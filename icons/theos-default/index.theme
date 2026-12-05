@@ -1,0 +1,20 @@
+[Icon Theme]
+Name=DIP System Icons
+Comment=Static and dynamic desktop system icons using the Dynamic Icon Protocol
+Inherits=hicolor
+Example=network-wireless
+Directories=scalable/devices,scalable/status
+
+[scalable/devices]
+Size=48
+Type=Scalable
+MinSize=1
+MaxSize=512
+Context=Devices
+
+[scalable/status]
+Size=48
+Type=Scalable
+MinSize=1
+MaxSize=512
+Context=Status
