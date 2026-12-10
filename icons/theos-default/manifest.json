@@ -36,8 +36,8 @@
         }
       }
     },
-    "bluetooth-dimmed": {
-      "file": "status/bluetooth-dimmed.svg",
+    "bluetooth": {
+      "file": "scalable/status/bluetooth.svg",
       "type": "dynamic",
       "context": "status",
       "parameters": {
