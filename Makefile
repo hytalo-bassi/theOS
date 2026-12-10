@@ -1,3 +1,185 @@
+# theOS — build, test, install
+#
+# Targets:
+#   make build          Build the Rust OSD in release mode
+#   make build-sessiond Build the standalone session daemon in release mode
+#   make test           Run Rust tests and validate configuration/scripts
+#   make install        Install the core theOS components (OSD, configuration, and icons)
+#   make install-osd    Install the OSD binary and its schema
+#   make install-config Install the default OSD, Niri, and Quickshell configuration
+#   make install-icons  Install or update the default icon theme
+#   make install-oo7    Install oo7 Secret Service and its XDG Secret portal backend (Arch Linux)
+#   make install-sessiond Install the daemon, D-Bus activation file, and user unit
+#   make clean          Remove generated Rust build artifacts
+#   make check-config   Validate YAML, scripts, and Niri configuration only
+#   make help           Show this help
+#   make verify         Run full verification gate (generic profiles)
+#   make verify-task    Criterion-level verification for a task (TASK_ID=...)
+#   make verify-status  Report recorded completion status for a task (TASK_ID=...)
+#   make verify-enforcement  Run adversarial enforcement self-test
+#
+# Overrides:
+#   PREFIX=~/.local     Install prefix for binaries (default: $(HOME)/.local)
+#   BINDIR=...          Binary directory (default: $(PREFIX)/bin)
+#   CONFIG_HOME=...     Configuration root (default: $XDG_CONFIG_HOME or ~/.config)
+#   DBUS_SERVICES_DIR   D-Bus session service directory (default: $XDG_DATA_HOME/dbus-1/services)
+#   SYSTEMD_USER_DIR    systemd user unit directory (default: $XDG_DATA_HOME/systemd/user)
+#   SCHEMA_DIR          shipped schema directory (default: $XDG_DATA_HOME/theos/schemas.d)
+#   FORCE=1             Back up conflicting configuration files and replace them
+#   CARGO=cargo         Cargo executable
+#   TASK_ID=...         Task ID for verify-task / verify-status targets
+
+SHELL := /bin/sh
+
+CARGO ?= cargo
+DESTDIR ?=
+PREFIX ?= $(HOME)/.local
+BINDIR ?= $(PREFIX)/bin
+CONFIG_HOME ?= $(if $(XDG_CONFIG_HOME),$(XDG_CONFIG_HOME),$(HOME)/.config)
+FORCE ?= 0
+
+OSD_MANIFEST := osd/Cargo.toml
+OSD_BIN := osd/target/release/osd
+OSD_EXAMPLE := osd/config.example.yaml
+
+SESSIOND_MANIFEST := sessiond/Cargo.toml
+SESSIOND_INSTALL := sessiond/scripts/install.sh
+DATA_HOME ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(PREFIX)/share)
+ICON_DIR ?= $(DATA_HOME)/theos/icons
+DBUS_SERVICES_DIR ?= $(DATA_HOME)/dbus-1/services
+SYSTEMD_USER_DIR ?= $(DATA_HOME)/systemd/user
+SCHEMA_DIR ?= $(DATA_HOME)/theos/schemas.d
+SESSIOND_SCHEMA := sessiond/schemas/config.launcher.json
+OSD_SCHEMA := osd/schemas/config.osd.json
+
+NIRI_SRC := niri
+QS_SRC := shell/topbar
+QS_DEST := $(CONFIG_HOME)/quickshell/topbar
+QS_LAUNCHER_SRC := shell/launcher
+QS_LAUNCHER_DEST := $(CONFIG_HOME)/quickshell/launcher
+
+INSTALL_FILE := $(CURDIR)/scripts/install-file.sh
+
+.PHONY: all build build-sessiond test check-config \
+	install install-osd install-osd-config install-niri-config install-quickshell-config install-config \
+	install-sessiond install-icons install-oo7 clean help
+
+all: build
+
+build:
+	@if [ "$$({ id -u; } 2>/dev/null || echo 1)" -eq 0 ]; then \
+		echo "error: do not run 'make build' under root / sudo." >&2; \
+		echo "Run 'make build' as your regular user." >&2; \
+		exit 1; \
+	fi
+	$(CARGO) build --release --locked --manifest-path "$(OSD_MANIFEST)"
+
+build-sessiond:
+	@if [ "$$({ id -u; } 2>/dev/null || echo 1)" -eq 0 ]; then \
+		echo "error: do not run 'make build-sessiond' under root / sudo." >&2; \
+		echo "Run 'make build-sessiond' as your regular user." >&2; \
+		exit 1; \
+	fi
+	$(CARGO) build --release --locked --manifest-path "$(SESSIOND_MANIFEST)"
+
+test: check-config
+	$(CARGO) test --locked --manifest-path "$(OSD_MANIFEST)"
+
+check-config:
+	@command -v yq >/dev/null 2>&1 || { \
+		echo "error: yq (mikefarah v4) is required to validate YAML configuration" >&2; \
+		exit 1; \
+	}
+	@yq -e '.' "$(OSD_EXAMPLE)" >/dev/null && echo "ok: $(OSD_EXAMPLE)"
+	@yq -e '.' "$(QS_SRC)/config.yaml" >/dev/null && echo "ok: $(QS_SRC)/config.yaml"
+	@yq -e '.' "$(QS_LAUNCHER_SRC)/config.yaml" >/dev/null && echo "ok: $(QS_LAUNCHER_SRC)/config.yaml"
+	@set -e; for schema in "$(SESSIOND_SCHEMA)" \
+		sessiond/schemas/config.quickshell_topbar.json \
+		sessiond/schemas/config.ui.json \
+		"$(OSD_SCHEMA)"; do \
+		python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$$schema" >/dev/null; \
+		echo "ok: $$schema"; \
+	done
+	@sh -n "$(INSTALL_FILE)" && echo "ok: $(INSTALL_FILE)"
+	@sh -n scripts/migrate-topbar-config.sh && echo "ok: scripts/migrate-topbar-config.sh"
+	@sh -n scripts/agent/check-topbar-sessiond.sh && echo "ok: scripts/agent/check-topbar-sessiond.sh"
+	@sh -n scripts/agent/check-topbar-module-style.sh && echo "ok: scripts/agent/check-topbar-module-style.sh"
+	@sh -n scripts/agent/check-launcher.sh && echo "ok: scripts/agent/check-launcher.sh"
+	@sh -n scripts/agent/check-osd-global-ui.sh && echo "ok: scripts/agent/check-osd-global-ui.sh"
+	@sh -n scripts/agent/check-session-ui-docs.sh && echo "ok: scripts/agent/check-session-ui-docs.sh"
+	@if command -v bash >/dev/null 2>&1; then \
+		bash -n "$(NIRI_SRC)/scripts/layout-switch-osd" \
+			&& echo "ok: $(NIRI_SRC)/scripts/layout-switch-osd"; \
+	else \
+		echo "note: bash not found; skipped layout helper syntax check"; \
+	fi
+	@if command -v niri >/dev/null 2>&1; then \
+		if niri validate -c "$(NIRI_SRC)/config.kdl" >/dev/null 2>&1; then \
+			echo "ok: $(NIRI_SRC)/config.kdl"; \
+		else \
+			echo "error: invalid Niri configuration" >&2; \
+			niri validate -c "$(NIRI_SRC)/config.kdl"; \
+			exit 1; \
+		fi; \
+	else \
+		echo "note: niri not found; skipped Niri configuration validation"; \
+	fi
+
+# Install the OSD executable and the schema consumed by its configuration tooling.
+install-osd: build
+	install -Dm644 "$(OSD_SCHEMA)" "$(DESTDIR)$(SCHEMA_DIR)/config.osd.json"
+	@echo "ok: $(DESTDIR)$(SCHEMA_DIR)/config.osd.json"
+	install -Dm755 "$(OSD_BIN)" "$(DESTDIR)$(BINDIR)/osd"
+	@echo "ok: $(DESTDIR)$(BINDIR)/osd"
+
+# Install the example OSD configuration without replacing user changes by default.
+install-osd-config:
+	@if [ -e "$(CONFIG_HOME)/osd/config.yaml" ]; then \
+		if [ "$(FORCE)" = "1" ]; then \
+			backup="$(CONFIG_HOME)/osd/config.yaml.bak.$$(date +%Y%m%d-%H%M%S)"; \
+			mv "$(CONFIG_HOME)/osd/config.yaml" "$$backup"; \
+			install -Dm644 "$(OSD_EXAMPLE)" "$(CONFIG_HOME)/osd/config.yaml"; \
+			echo "backup: $$backup"; \
+			echo "copy: $(CONFIG_HOME)/osd/config.yaml"; \
+		else \
+			echo "keep: $(CONFIG_HOME)/osd/config.yaml (set FORCE=1 to back up and replace)"; \
+		fi; \
+	else \
+		install -Dm644 "$(OSD_EXAMPLE)" "$(CONFIG_HOME)/osd/config.yaml"; \
+		echo "copy: $(CONFIG_HOME)/osd/config.yaml"; \
+	fi
+
+# Install the Niri configuration tree.
+install-niri-config:
+	@set -e; tmp=$$(mktemp); trap 'rm -f "$$tmp"' 0; \
+	find "$(NIRI_SRC)" -type f -print > "$$tmp"; \
+	while IFS= read -r src; do \
+		rel=$${src#$(NIRI_SRC)/}; \
+		FORCE=$(FORCE) "$(INSTALL_FILE)" "$$src" "$(CONFIG_HOME)/niri/$$rel"; \
+	done < "$$tmp"
+
+# Install Quickshell topbar and launcher configuration trees.
+install-quickshell-config:
+	@set -e; tmp=$$(mktemp); trap 'rm -f "$$tmp"' 0; \
+	find "$(QS_SRC)" -type f -print > "$$tmp"; \
+	while IFS= read -r src; do \
+		rel=$${src#$(QS_SRC)/}; \
+		FORCE=$(FORCE) "$(INSTALL_FILE)" "$$src" "$(QS_DEST)/$$rel"; \
+	done < "$$tmp"
+	@set -e; tmp=$$(mktemp); trap 'rm -f "$$tmp"' 0; \
+	find "$(QS_LAUNCHER_SRC)" -type f -print > "$$tmp"; \
+	while IFS= read -r src; do \
+		rel=$${src#$(QS_LAUNCHER_SRC)/}; \
+		FORCE=$(FORCE) "$(INSTALL_FILE)" "$$src" "$(QS_LAUNCHER_DEST)/$$rel"; \
+	done < "$$tmp"
+
+# Group all user configuration installation under one reusable target.
+install-config: install-osd-config install-niri-config install-quickshell-config
+
+# Main entry point: install the core theOS userland. Optional system integrations
+# (oo7 and the standalone session daemon) remain separate targets.
+install: install-osd install-config install-icons
+	@echo "theOS core installation completed."
 
 install-oo7:
 	@command -v pacman >/dev/null 2>&1 || { \
@@ -58,8 +240,10 @@ help:
 		'  build         Build the Rust OSD in release mode' \
 		'  build-sessiond Build the standalone session daemon in release mode' \
 		'  test          Run Rust tests and validate configuration/scripts' \
-		'  install       Install the OSD binary, link configuration, and install icon theme' \
-		'  install-icons Install or update default icon theme under /usr/share or local share' \
+		'  install       Install core theOS components: OSD, configuration, and icons' \
+		'  install-osd   Install the OSD binary and schema' \
+		'  install-config Install default OSD, Niri, and Quickshell configuration' \
+		'  install-icons Install or update the default icon theme' \
 		'  install-oo7   Install oo7 Secret Service and XDG Secret portal backend (Arch Linux)' \
 		'  install-sessiond Install daemon, D-Bus activation file, and user unit' \
 		'  clean         Remove generated Rust build artifacts' \
