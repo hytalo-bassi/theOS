@@ -91,6 +91,13 @@ binds {
     // Layout OSD
     Alt+Space { spawn-sh "~/.config/niri/scripts/layout-switch-osd"; }
 
+    // Media & Brightness OSD controls (10% steps, minimum 10% brightness limit)
+    XF86AudioRaiseVolume  { spawn "~/.config/niri/scripts/niri-volume-osd" "up"; }
+    XF86AudioLowerVolume  { spawn "~/.config/niri/scripts/niri-volume-osd" "down"; }
+    XF86AudioMute         { spawn "~/.config/niri/scripts/niri-volume-osd" "mute"; }
+    XF86MonBrightnessUp   { spawn "~/.config/niri/scripts/niri-brightness-osd" "up"; }
+    XF86MonBrightnessDown { spawn "~/.config/niri/scripts/niri-brightness-osd" "down"; }
+
     // Quit
     Mod+Shift+E { quit; }
 }

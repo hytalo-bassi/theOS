@@ -1,0 +1,257 @@
+{
+  "protocol": "DIP",
+  "protocol_version": "1.0",
+  "name": "DIP System Icons",
+  "version": "1.0.0",
+  "author": {
+    "name": "Replace with collection author"
+  },
+  "description": "A collection of static and dynamic desktop system icons defined by the Dynamic Icon Protocol.",
+  "icons": {
+    "battery": {
+      "file": "scalable/devices/battery.svg",
+      "type": "dynamic",
+      "context": "devices",
+      "freedesktop_names": [
+        "battery"
+      ],
+      "parameters": {
+        "level": {
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "default": 0,
+          "unit": "percent",
+          "description": "Battery state of charge."
+        },
+        "charging": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the battery is actively charging."
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Optional principal foreground color."
+        }
+      }
+    },
+    "bluetooth": {
+      "file": "scalable/status/bluetooth.svg",
+      "type": "dynamic",
+      "context": "status",
+      "parameters": {
+        "status": {
+          "type": "boolean",
+          "default": true,
+          "description": "true when Bluetooth is on"
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Principal foreground color"
+        }
+      }
+    },
+    "caps-lock": {
+      "file": "scalable/status/caps-lock.svg",
+      "type": "dynamic",
+      "context": "status",
+      "parameters": {
+        "caps_lock": {
+          "type": "boolean",
+          "default": false,
+          "description": "true when Caps Lock is on; false shows the outlined arrow with a diagonal strike."
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Principal foreground color."
+        }
+      }
+    },
+    "volume": {
+      "file": "scalable/status/audio-volume-high.svg",
+      "type": "dynamic",
+      "context": "status",
+      "freedesktop_names": [
+        "audio-volume-high",
+        "audio-volume-medium",
+        "audio-volume-low",
+        "audio-volume-muted"
+      ],
+      "parameters": {
+        "level": {
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "default": 0,
+          "unit": "percent",
+          "description": "Output volume percentage; retained while muted."
+        },
+        "muted": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether audio output is muted."
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Optional principal foreground color."
+        }
+      }
+    },
+    "wifi": {
+      "file": "scalable/devices/network-wireless.svg",
+      "type": "dynamic",
+      "context": "devices",
+      "freedesktop_names": [
+        "network-wireless"
+      ],
+      "parameters": {
+        "state": {
+          "type": "enum",
+          "values": [
+            "disabled",
+            "disconnected",
+            "connecting",
+            "connected"
+          ],
+          "default": "disabled",
+          "description": "Wi-Fi radio and access-point association state."
+        },
+        "internet_state": {
+          "type": "enum",
+          "values": [
+            "unknown",
+            "available",
+            "unavailable",
+            "captive-portal"
+          ],
+          "default": "unknown",
+          "description": "Host assessment of Internet reachability."
+        },
+        "signal": {
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "default": 0,
+          "unit": "percent",
+          "description": "Normalized Wi-Fi signal quality."
+        },
+        "ssid": {
+          "type": "string",
+          "max_length": 32,
+          "default": "",
+          "description": "User-visible network name."
+        },
+        "vpn_state": {
+          "type": "enum",
+          "values": [
+            "inactive",
+            "connecting",
+            "connected",
+            "error"
+          ],
+          "default": "inactive",
+          "description": "System VPN connection state, independent of Wi-Fi association."
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Optional principal foreground color."
+        }
+      }
+    },
+    "clock": {
+      "file": "scalable/status/clock.svg",
+      "type": "dynamic",
+      "context": "status",
+      "parameters": {
+        "hour_angle": {
+          "type": "number",
+          "min": 0,
+          "max": 360,
+          "default": 0,
+          "unit": "degrees",
+          "description": "Clockwise hour-hand angle from 12 o'clock."
+        },
+        "minute_angle": {
+          "type": "number",
+          "min": 0,
+          "max": 360,
+          "default": 0,
+          "unit": "degrees",
+          "description": "Clockwise minute-hand angle from 12 o'clock."
+        },
+        "second_angle": {
+          "type": "number",
+          "min": 0,
+          "max": 360,
+          "default": 0,
+          "unit": "degrees",
+          "description": "Clockwise second-hand angle from 12 o'clock."
+        },
+        "time": {
+          "type": "string",
+          "max_length": 8,
+          "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?$",
+          "default": "00:00",
+          "description": "24-hour local time for digital clock artwork."
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Optional principal foreground color."
+        }
+      }
+    },
+    "brightness": {
+      "file": "scalable/status/display-brightness.svg",
+      "type": "dynamic",
+      "context": "status",
+      "parameters": {
+        "level": {
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "default": 0,
+          "unit": "percent",
+          "description": "User-facing display brightness percentage."
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Optional principal foreground color."
+        }
+      }
+    },
+    "keyboard-layout": {
+      "file": "scalable/status/keyboard-layout.svg",
+      "type": "dynamic",
+      "context": "status",
+      "parameters": {
+        "layout": {
+          "type": "string",
+          "min_length": 1,
+          "max_length": 8,
+          "max_bytes": 32,
+          "default": "EN",
+          "description": "Unicode display label, including XKB abbreviations or IME mode labels such as あ, A, かな, or 한."
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Optional principal foreground color."
+        }
+      }
+    },
+    "airplane-mode": {
+      "file": "scalable/status/airplane-mode.svg",
+      "type": "static",
+      "context": "status",
+      "parameters": {}
+    }
+  }
+}
+

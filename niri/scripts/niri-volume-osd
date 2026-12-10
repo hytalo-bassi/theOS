@@ -1,0 +1,33 @@
+#!/bin/sh
+# Adjust volume by 10% or toggle mute, then show OSD feedback.
+# Guaranteed visual feedback even at limits (0% or 100%).
+#
+# Install as ~/.config/niri/scripts/niri-volume-osd and make it executable:
+#   install -Dm755 niri/scripts/niri-volume-osd ~/.config/niri/scripts/niri-volume-osd
+
+set -eu
+
+action=${1:-up}
+
+case "$action" in
+    up)
+        wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 10%+
+        ;;
+    down)
+        wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-
+        ;;
+    mute)
+        wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+        ;;
+esac
+
+output=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+vol_raw=$(printf '%s' "$output" | awk '{print $2}')
+volume=$(printf '%s' "$vol_raw" | awk '{ printf "%d", $1 * 100 }')
+[ -n "$volume" ] || volume=0
+
+if printf '%s' "$output" | grep -q '\[MUTED\]'; then
+    exec osd volume "$volume" --muted
+else
+    exec osd volume "$volume"
+fi

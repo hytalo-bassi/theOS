@@ -1,0 +1,30 @@
+#!/bin/sh
+# Adjust display brightness by 10% (minimum 10%), then show OSD feedback.
+# Guaranteed visual feedback even at limits (10% or 100%).
+#
+# Install as ~/.config/niri/scripts/niri-brightness-osd and make it executable:
+#   install -Dm755 niri/scripts/niri-brightness-osd ~/.config/niri/scripts/niri-brightness-osd
+
+set -eu
+
+action=${1:-up}
+
+case "$action" in
+    up)
+        brightnessctl set +10% >/dev/null 2>&1
+        ;;
+    down)
+        curr=$(brightnessctl -m 2>/dev/null | cut -d, -f4 | tr -d '%')
+        [ -n "$curr" ] || curr=100
+        if [ "$curr" -le 10 ]; then
+            brightnessctl set 10% >/dev/null 2>&1
+        else
+            brightnessctl set 10%- >/dev/null 2>&1
+        fi
+        ;;
+esac
+
+percent=$(brightnessctl -m 2>/dev/null | cut -d, -f4 | tr -d '%')
+[ -n "$percent" ] || percent=10
+
+exec osd brightness "$percent"

@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:dip="urn:dip:1"
+     viewBox="0 0 64 64" xmlns:c2pa="http://c2pa.org/manifest">
+  <title>Wi-Fi</title>
+
+  <defs>
+    <!-- Reveals bright arcs outward from the apex as signal rises -->
+    <clipPath id="signal-clip">
+      <circle cx="26" cy="46" r="0"
+              dip:bind="signal"
+              dip:target="r"
+              dip:output-min="0"
+              dip:output-max="34" />
+    </clipPath>
+  </defs>
+
+  <!-- Base fan (always visible, dimmed) -->
+  <g opacity="0.28">
+    <g fill="none" stroke="#E9E8DF" stroke-width="4" stroke-linecap="round"
+       dip:bind="color" dip:target="stroke">
+      <path d="M18.93 38.93 A10 10 0 0 1 33.07 38.93" />
+      <path d="M11.86 31.86 A20 20 0 0 1 40.14 31.86" />
+      <path d="M4.79 24.79 A30 30 0 0 1 47.21 24.79" />
+    </g>
+    <g fill="#E9E8DF" dip:bind="color" dip:target="fill">
+      <circle cx="26" cy="46" r="3.5" />
+    </g>
+  </g>
+
+  <!-- connecting: dot and inner arc -->
+  <g dip:bind="state" dip:target="visibility" dip:equals="connecting">
+    <g fill="none" stroke="#E9E8DF" stroke-width="4" stroke-linecap="round"
+       dip:bind="color" dip:target="stroke">
+      <path d="M18.93 38.93 A10 10 0 0 1 33.07 38.93" />
+    </g>
+    <g fill="#E9E8DF" dip:bind="color" dip:target="fill">
+      <circle cx="26" cy="46" r="3.5" />
+    </g>
+  </g>
+
+  <!-- connected: dot and arcs by signal -->
+  <g dip:bind="state" dip:target="visibility" dip:equals="connected">
+    <g fill="none" stroke="#E9E8DF" stroke-width="4" stroke-linecap="round"
+       clip-path="url(#signal-clip)"
+       dip:bind="color" dip:target="stroke">
+      <path d="M18.93 38.93 A10 10 0 0 1 33.07 38.93" />
+      <path d="M11.86 31.86 A20 20 0 0 1 40.14 31.86" />
+      <path d="M4.79 24.79 A30 30 0 0 1 47.21 24.79" />
+    </g>
+    <g fill="#E9E8DF" dip:bind="color" dip:target="fill">
+      <circle cx="26" cy="46" r="3.5" />
+    </g>
+  </g>
+
+  <!-- disabled: slash -->
+  <g dip:bind="state" dip:target="visibility" dip:equals="disabled">
+    <g fill="none" stroke="#E9E8DF" stroke-width="4" stroke-linecap="round"
+       dip:bind="color" dip:target="stroke">
+      <path d="M10 12 L46 52" />
+    </g>
+  </g>
+
+  <!-- Internet badge: unavailable -->
+  <g dip:bind="internet_state" dip:target="visibility" dip:equals="unavailable">
+    <g fill="none" stroke="#E9E8DF" stroke-width="3.5" stroke-linecap="round"
+       dip:bind="color" dip:target="stroke">
+      <path d="M50 40 L58 48 M58 40 L50 48" />
+    </g>
+  </g>
+
+  <!-- Internet badge: captive portal -->
+  <g dip:bind="internet_state" dip:target="visibility" dip:equals="captive-portal">
+    <g fill="none" stroke="#E9E8DF" stroke-width="3.5" stroke-linecap="round"
+       dip:bind="color" dip:target="stroke">
+      <path d="M54 38 V46" />
+    </g>
+    <g fill="#E9E8DF" dip:bind="color" dip:target="fill">
+      <circle cx="54" cy="51.5" r="2" />
+    </g>
+  </g>
+
+  <!-- VPN: connected -->
+  <g dip:bind="vpn_state" dip:target="visibility" dip:equals="connected">
+    <g fill="#E9E8DF" dip:bind="color" dip:target="fill">
+      <rect x="50" y="13" width="10" height="8" rx="2" />
+    </g>
+    <g fill="none" stroke="#E9E8DF" stroke-width="2" stroke-linecap="round"
+       dip:bind="color" dip:target="stroke">
+      <path d="M52.5 13 V10.5 A2.5 2.5 0 0 1 57.5 10.5 V13" />
+    </g>
+  </g>
+
+  <!-- VPN: connecting (dimmed lock) -->
+  <g opacity="0.5">
+    <g dip:bind="vpn_state" dip:target="visibility" dip:equals="connecting">
+      <g fill="#E9E8DF" dip:bind="color" dip:target="fill">
+        <rect x="50" y="13" width="10" height="8" rx="2" />
+      </g>
+      <g fill="none" stroke="#E9E8DF" stroke-width="2" stroke-linecap="round"
+         dip:bind="color" dip:target="stroke">
+        <path d="M52.5 13 V10.5 A2.5 2.5 0 0 1 57.5 10.5 V13" />
+      </g>
+    </g>
+  </g>
+
+  <!-- VPN: error (open shackle) -->
+  <g dip:bind="vpn_state" dip:target="visibility" dip:equals="error">
+    <g fill="#E9E8DF" dip:bind="color" dip:target="fill">
+      <rect x="50" y="13" width="10" height="8" rx="2" />
+    </g>
+    <g fill="none" stroke="#E9E8DF" stroke-width="2" stroke-linecap="round"
+       dip:bind="color" dip:target="stroke">
+      <path d="M52.5 13 V10.5 A2.5 2.5 0 0 1 57.5 8" />
+    </g>
+  </g>
+</svg>
