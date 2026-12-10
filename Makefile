@@ -190,7 +190,7 @@ install-oo7:
 		echo "error: sudo is required to install the system package 'oo7'" >&2; \
 		exit 1; \
 	}
-	sudo pacman -S --needed oo7
+	sudo pacman -S --needed oo7 gcr libsecrets
 
 install-icons:
 	@target_dir="$(DESTDIR)$(ICON_DIR)/theos-default"; \
