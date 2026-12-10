@@ -47,6 +47,7 @@ DBUS_SERVICES_DIR ?= $(DATA_HOME)/dbus-1/services
 SYSTEMD_USER_DIR ?= $(DATA_HOME)/systemd/user
 SCHEMA_DIR ?= $(DATA_HOME)/theos/schemas.d
 SESSIOND_SCHEMA := sessiond/schemas/config.launcher.json
+OSD_SCHEMA := osd/schemas/config.osd.json
 
 NIRI_SRC := niri
 QS_SRC := shell/topbar
@@ -89,7 +90,8 @@ check-config:
 	@yq -e '.' "$(QS_LAUNCHER_SRC)/config.yaml" >/dev/null && echo "ok: $(QS_LAUNCHER_SRC)/config.yaml"
 	@set -e; for schema in "$(SESSIOND_SCHEMA)" \
 		sessiond/schemas/config.quickshell_topbar.json \
-		sessiond/schemas/config.ui.json; do \
+		sessiond/schemas/config.ui.json \
+		"$(OSD_SCHEMA)"; do \
 		python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$$schema" >/dev/null; \
 		echo "ok: $$schema"; \
 	done
@@ -119,6 +121,8 @@ check-config:
 	fi
 
 install: build install-icons
+	install -Dm644 "$(OSD_SCHEMA)" "$(DESTDIR)$(SCHEMA_DIR)/config.osd.json"
+	@echo "ok: $(DESTDIR)$(SCHEMA_DIR)/config.osd.json"
 	install -Dm755 "$(OSD_BIN)" "$(DESTDIR)$(BINDIR)/osd"
 	@echo "ok: $(DESTDIR)$(BINDIR)/osd"
 	@if [ -e "$(CONFIG_HOME)/osd/config.yaml" ]; then \

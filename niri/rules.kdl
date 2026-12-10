@@ -5,3 +5,17 @@ window-rule {
     match app-id=r#"firefox$"# title="^Picture-in-Picture$"
     open-floating true
 }
+
+// blur
+blur {
+    passes 2
+    offset 2.0
+    saturation 1.2
+}
+
+layer-rule {
+    match namespace="^osd$"
+    background-effect {
+        xray false
+    }
+}
