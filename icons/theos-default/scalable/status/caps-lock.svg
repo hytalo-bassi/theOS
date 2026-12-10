@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:dip="urn:dip:1" viewBox="0 0 24 24">
+  <rect x="2" y="2" width="20" height="20" rx="5" fill="none" stroke="#E9E8DF" stroke-width="2"
+        dip:bind="color" dip:target="stroke"/>
+
+  <g dip:bind="caps_lock" dip:target="visibility" dip:equals="true">
+    <path d="M12 6 L17 11 H14.5 V15.5 H9.5 V11 H7 Z" fill="#E9E8DF"
+          dip:bind="color" dip:target="fill"/>
+    <rect x="9" y="17" width="6" height="2" rx="1" fill="#E9E8DF"
+          dip:bind="color" dip:target="fill"/>
+  </g>
+
+  <g dip:bind="caps_lock" dip:target="visibility" dip:equals="false">
+    <path d="M12 6 L17 11 H14.5 V15.5 H9.5 V11 H7 Z" fill="none" stroke="#E9E8DF" stroke-width="2" stroke-linejoin="round"
+          dip:bind="color" dip:target="stroke"/>
+    <path d="M9 18 H15" fill="none" stroke="#E9E8DF" stroke-width="2" stroke-linecap="round"
+          dip:bind="color" dip:target="stroke"/>
+    <path d="M5 5 L19 19" fill="none" stroke="#E9E8DF" stroke-width="2" stroke-linecap="round"
+          dip:bind="color" dip:target="stroke"/>
+  </g>
+</svg>

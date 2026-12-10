@@ -36,6 +36,40 @@
         }
       }
     },
+    "bluetooth-dimmed": {
+      "file": "status/bluetooth-dimmed.svg",
+      "type": "dynamic",
+      "context": "status",
+      "parameters": {
+        "status": {
+          "type": "boolean",
+          "default": true,
+          "description": "true when Bluetooth is on"
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Principal foreground color"
+        }
+      }
+    },
+    "caps-lock": {
+      "file": "scalable/status/caps-lock.svg",
+      "type": "dynamic",
+      "context": "status",
+      "parameters": {
+        "caps_lock": {
+          "type": "boolean",
+          "default": false,
+          "description": "true when Caps Lock is on; false shows the outlined arrow with a diagonal strike."
+        },
+        "color": {
+          "type": "color",
+          "default": "#E9E8DF",
+          "description": "Principal foreground color."
+        }
+      }
+    },
     "volume": {
       "file": "scalable/status/audio-volume-high.svg",
       "type": "dynamic",
