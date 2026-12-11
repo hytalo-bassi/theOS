@@ -8,6 +8,7 @@
 #   make install-osd    Install the OSD binary and its schema
 #   make install-config Install the default OSD, Niri, and Quickshell configuration
 #   make install-icons  Install or update the default icon theme
+#   make install-wallpapers Install the bundled wallpapers (system or per-user data dir)
 #   make install-oo7    Install oo7 Secret Service and its XDG Secret portal backend (Arch Linux)
 #   make install-sessiond Install the daemon, D-Bus activation file, and user unit
 #   make clean          Remove generated Rust build artifacts
@@ -46,6 +47,9 @@ SESSIOND_MANIFEST := sessiond/Cargo.toml
 SESSIOND_INSTALL := sessiond/scripts/install.sh
 DATA_HOME ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(PREFIX)/share)
 ICON_DIR ?= $(DATA_HOME)/theos/icons
+WALLPAPERS_SRC := assets/wallpapers
+# Root installs belong to the system; regular users get a per-user copy.
+WALLPAPER_DIR ?= $(if $(filter 0,$(shell id -u)),/usr/share/theOS/wallpapers,$(HOME)/.local/share/theOS/wallpapers)
 DBUS_SERVICES_DIR ?= $(DATA_HOME)/dbus-1/services
 SYSTEMD_USER_DIR ?= $(DATA_HOME)/systemd/user
 SCHEMA_DIR ?= $(DATA_HOME)/theos/schemas.d
@@ -62,7 +66,7 @@ INSTALL_FILE := $(CURDIR)/scripts/install-file.sh
 
 .PHONY: all build build-sessiond test check-config \
 	install install-osd install-osd-config install-niri-config install-quickshell-config install-config \
-	install-sessiond install-icons install-oo7 clean help
+	install-sessiond install-icons install-wallpapers install-oo7 clean help
 
 all: build
 
@@ -199,9 +203,9 @@ install-icons:
 	if [ -w "$$parent_dir" ] || [ "$(shell id -u)" -eq 0 ]; then \
 		mkdir -p "$$target_dir"; \
 		set -e; tmp=$$(mktemp); trap 'rm -f "$$tmp"' 0; \
-		find icons/theos-default -type f -print > "$$tmp"; \
+		find assets/icons/theos-default -type f -print > "$$tmp"; \
 		while IFS= read -r src; do \
-			rel=$${src#icons/theos-default/}; \
+			rel=$${src#assets/icons/theos-default/}; \
 			install -Dm644 "$$src" "$$target_dir/$$rel"; \
 			echo "install: $$target_dir/$$rel"; \
 		done < "$$tmp"; \
@@ -215,6 +219,20 @@ install-icons:
 		echo "error: root privileges required to write to $$parent_dir" >&2; \
 		exit 1; \
 	fi
+
+# Install the bundled wallpapers. Elevated installs (sudo / root) go to the
+# system data directory; regular users install into their own data directory.
+install-wallpapers:
+	@target_dir="$(DESTDIR)$(WALLPAPER_DIR)"; \
+	mkdir -p "$$target_dir"; \
+	set -e; tmp=$$(mktemp); trap 'rm -f "$$tmp"' 0; \
+	find "$(WALLPAPERS_SRC)" -type f -print > "$$tmp"; \
+	while IFS= read -r src; do \
+		rel=$${src#$(WALLPAPERS_SRC)/}; \
+		install -Dm644 "$$src" "$$target_dir/$$rel"; \
+		echo "install: $$target_dir/$$rel"; \
+	done < "$$tmp"
+	@echo "wallpapers installed to $(DESTDIR)$(WALLPAPER_DIR)"
 
 install-sessiond: build-sessiond
 	BIN_SOURCE=sessiond/target/release \
@@ -244,6 +262,7 @@ help:
 		'  install-osd   Install the OSD binary and schema' \
 		'  install-config Install default OSD, Niri, and Quickshell configuration' \
 		'  install-icons Install or update the default icon theme' \
+		'  install-wallpapers Install bundled wallpapers (system or per-user data dir)' \
 		'  install-oo7   Install oo7 Secret Service and XDG Secret portal backend (Arch Linux)' \
 		'  install-sessiond Install daemon, D-Bus activation file, and user unit' \
 		'  clean         Remove generated Rust build artifacts' \
@@ -261,6 +280,7 @@ help:
 		'  DBUS_SERVICES_DIR D-Bus session service directory' \
 		'  SYSTEMD_USER_DIR  systemd user unit directory' \
 		'  SCHEMA_DIR    Shipped schema directory' \
+		'  WALLPAPER_DIR Wallpaper destination (default: system when root, else ~/.local/share/theOS/wallpapers)' \
 		'  FORCE=1       Back up conflicting configuration files and replace them' \
 		'  DESTDIR       Stage installation under this prefix' \
 		'  CARGO         Cargo executable (default: cargo)' \

@@ -12,7 +12,7 @@ Usage:
     python svg_evaluate.py icon.svg
     python svg_evaluate.py icon.svg --json report.json
     python svg_evaluate.py icon.svg --scale 48
-    python svg_evaluate.py icons/ --json reports/
+    python svg_evaluate.py assets/icons/ --json reports/
 
 Notes:
 - Rendered measurements include visible strokes, fills, opacity, and transforms
