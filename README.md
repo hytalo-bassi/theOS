@@ -26,8 +26,8 @@ sudo pacman -S --needed base-devel pkgconf wayland cairo pango fontconfig \
   pipewire wireplumber
 
 cd theOS
-make install                        # installs OSD, DIP icon theme, Niri and Quickshell configuration
-# make install-sessiond             # (Recommended) for installing the hot-reloadable canonical configuration system
+make install                        # installs OSD, wallctl, wallctl-renderer, sessiond, wallpapers, default wallpaper, DIP icon theme, Niri and Quickshell configuration
+# make install-sessiond             # optional: refresh the sessiond daemon only
 # make install-oo7                  # (Recommended) for installing the Secrets Service expected by the oo7
 #
 # systemctl --user --now enable \   # for enabling the sessiond daemon
@@ -46,7 +46,7 @@ make build
 make build-sessiond
 make check-config
 make install
-make install-sessiond
+# make install-sessiond  # optional: refresh sessiond without reinstalling everything
 ```
 
 Use `FORCE=1` to back up and replace conflicting configuration files. See [`docs/installation.md`](docs/installation.md) for distribution variants and advanced configuration.

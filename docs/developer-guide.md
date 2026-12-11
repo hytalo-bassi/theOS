@@ -59,28 +59,36 @@ Prerequisites and distro packages are in [`README.md`](../README.md) and
 of its D-Bus client.
 
 ```sh
-# Build both Rust binaries
+# Build the Rust binaries
 make build
 make build-sessiond
 
-# Install the OSD binary, example config, Niri files, and Quickshell trees
+# Install the OSD, wallctl, and wallctl-renderer binaries, sessiond, wallpapers,
+# the default wallpaper, OSD example config, schemas, Niri files, and Quickshell
+# trees
 make install
 
-# Install the daemon, theosctl, D-Bus activation, user unit, and schemas
+# Refresh the daemon, theosctl, D-Bus activation, user unit, and schemas only
 make install-sessiond
 ```
 
-`make install` copies the release OSD to `~/.local/bin/osd`, copies
-`osd/config.example.yaml` to `~/.config/osd/config.yaml` when no file exists,
-and symlinks the repository’s `niri/`, `shell/topbar/`, and `shell/launcher/`
-trees into `~/.config/`. The checkout remains the source of truth for those
-trees. Re-running the install is idempotent; `FORCE=1` backs up and replaces
-conflicting files.
+`make install` copies the release OSD, wallctl, wallctl-renderer, and sessiond
+binaries to `~/.local/bin`, copies their schemas to
+`~/.local/share/theos/schemas.d`, copies `osd/config.example.yaml` to
+`~/.config/osd/config.yaml` when no file exists, installs the bundled wallpapers
+under `~/.local/share/theOS/wallpapers`, seeds the first-run wallpaper through
+sessiond, and symlinks the repository’s `niri/`, `shell/topbar/`, and
+`shell/launcher/` trees into `~/.config/`. The checkout remains the source of
+truth for those trees. Re-running the install is idempotent; `FORCE=1` backs up
+and replaces conflicting files and resets the default wallpaper.
 
-`make install-sessiond` installs `theos-sessiond` and `theosctl` into
-`~/.local/bin`, the D-Bus activation file, the systemd user unit, and the
-component schemas into `$XDG_DATA_HOME/theos/schemas.d`. The service files pass
-`--system-schema-dir` so schemas are available without root.
+The wallpaper seed restarts `theos-sessiond` and sets
+`config.wallpaper.source` only when no existing sessiond source or
+`~/.config/wallctl/config.yaml` is present. `make install-sessiond` remains
+available for refreshing `theos-sessiond`, `theosctl`, the D-Bus activation
+file, the systemd user unit, and the component schemas without reinstalling
+everything else. The service files pass `--system-schema-dir` so schemas are
+available without root.
 
 Start or restart the daemon:
 

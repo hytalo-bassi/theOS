@@ -63,10 +63,10 @@ make test
 
 Install binaries and link configurations:
 ```sh
-# Install OSD binary and link desktop configurations
+# Install binaries, sessiond, wallpapers, the default wallpaper, and link desktop configurations
 make install
 
-# Install sessiond daemon, D-Bus service, and systemd user unit
+# Refresh the sessiond daemon, D-Bus service, and systemd user unit only
 make install-sessiond
 ```
 *(Use `FORCE=1` to back up and replace existing configuration files).*

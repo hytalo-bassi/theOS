@@ -341,22 +341,34 @@ observable through `qs ipc -c launcher call launcher config` and `status`.
 
 ## Install layout
 
-`make install` maps the repository's component directories into the user's XDG
-configuration directory.
+`make install` installs the core component binaries and maps the repository's
+configuration directories into the user's XDG configuration directory.
 
 | Source | Destination | Method | Conflict behavior |
 | --- | --- | --- | --- |
 | `osd/target/release/osd` | `~/.local/bin/osd` | copy | replaced |
+| `osd/schemas/config.osd.json` | `~/.local/share/theos/schemas.d/config.osd.json` | copy | replaced |
+| `wallctl/target/release/wallctl` | `~/.local/bin/wallctl` | copy | replaced |
+| `wallctl/schemas/config.wallpaper.json` | `~/.local/share/theos/schemas.d/config.wallpaper.json` | copy | replaced |
+| `wallctl-renderer/target/release/wallctl-renderer` | `~/.local/bin/wallctl-renderer` | copy | replaced |
+| `assets/wallpapers/**` | `~/.local/share/theOS/wallpapers/**` | copy | replaced |
 | `osd/config.example.yaml` | `~/.config/osd/config.yaml` | copy | copied if absent; kept unless `FORCE=1` |
 | `niri/**` | `~/.config/niri/**` | symlink | skipped unless `FORCE=1` |
 | `shell/topbar/**` | `~/.config/quickshell/topbar/**` | symlink | skipped unless `FORCE=1` |
 | `shell/launcher/**` | `~/.config/quickshell/launcher/**` | symlink | skipped unless `FORCE=1` |
 
-`make install-sessiond` additionally installs both daemon binaries, the D-Bus
-activation file, the systemd user unit, and the component schemas
-(`config.launcher.json`, `config.quickshell_topbar.json`, and
+`make install` also runs the `install-sessiond` target, which installs both
+daemon binaries, the D-Bus activation file, the systemd user unit, and the
+component schemas (`config.launcher.json`, `config.quickshell_topbar.json`, and
 `config.ui.json`) into `$XDG_DATA_HOME/theos/schemas.d/`. The generated service
 files start the daemon with `--system-schema-dir` pointing at that directory.
+
+After installing the wallpaper schema, `make install` restarts the session
+daemon and seeds `config.wallpaper.source` with the bundled default wallpaper.
+The seed is skipped when wallctl and wallctl-renderer were already installed and
+either sessiond already has a wallpaper source or `~/.config/wallctl/config.yaml`
+exists; `FORCE=1` overrides that guard. `install-sessiond` remains available as
+a smaller target for refreshing the daemon only.
 
 `FORCE=1` moves an existing destination to
 `<destination>.bak.YYYYMMDD-HHMMSS` before replacing it. Re-running the install

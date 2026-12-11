@@ -3,12 +3,17 @@
 # Targets:
 #   make build          Build the Rust OSD in release mode
 #   make build-sessiond Build the standalone session daemon in release mode
+#   make build-wallctl  Build the wallctl CLI in release mode
+#   make build-wallctl-renderer Build the wallpaper renderer in release mode
 #   make test           Run Rust tests and validate configuration/scripts
-#   make install        Install the core theOS components (OSD, configuration, and icons)
+#   make install        Install core theOS (OSD, wallctl, renderer, sessiond, wallpapers, configuration, icons)
 #   make install-osd    Install the OSD binary and its schema
+#   make install-wallctl Install the wallctl CLI and wallpaper schema
+#   make install-wallctl-renderer Install the resident wallpaper renderer
 #   make install-config Install the default OSD, Niri, and Quickshell configuration
 #   make install-icons  Install or update the default icon theme
 #   make install-wallpapers Install the bundled wallpapers (system or per-user data dir)
+#   make install-default-wallpaper Install wallpapers and seed the first-run wallpaper in sessiond
 #   make install-oo7    Install oo7 Secret Service and its XDG Secret portal backend (Arch Linux)
 #   make install-sessiond Install the daemon, D-Bus activation file, and user unit
 #   make clean          Remove generated Rust build artifacts
@@ -43,6 +48,13 @@ OSD_MANIFEST := osd/Cargo.toml
 OSD_BIN := osd/target/release/osd
 OSD_EXAMPLE := osd/config.example.yaml
 
+WALLCTL_MANIFEST := wallctl/Cargo.toml
+WALLCTL_BIN := wallctl/target/release/wallctl
+WALLCTL_SCHEMA := wallctl/schemas/config.wallpaper.json
+
+WALLCTL_RENDERER_MANIFEST := wallctl-renderer/Cargo.toml
+WALLCTL_RENDERER_BIN := wallctl-renderer/target/release/wallctl-renderer
+
 SESSIOND_MANIFEST := sessiond/Cargo.toml
 SESSIOND_INSTALL := sessiond/scripts/install.sh
 DATA_HOME ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(PREFIX)/share)
@@ -50,6 +62,10 @@ ICON_DIR ?= $(DATA_HOME)/theos/icons
 WALLPAPERS_SRC := assets/wallpapers
 # Root installs belong to the system; regular users get a per-user copy.
 WALLPAPER_DIR ?= $(if $(filter 0,$(shell id -u)),/usr/share/theOS/wallpapers,$(HOME)/.local/share/theOS/wallpapers)
+DEFAULT_WALLPAPER ?= $(WALLPAPER_DIR)/meeting_poing.png
+# Capture the pre-install state at parse time so the first-run wallpaper seed
+# can distinguish a fresh install from an upgrade/re-run.
+WALLCTL_PREINSTALLED := $(if $(and $(wildcard $(DESTDIR)$(BINDIR)/wallctl),$(wildcard $(DESTDIR)$(BINDIR)/wallctl-renderer)),1,0)
 DBUS_SERVICES_DIR ?= $(DATA_HOME)/dbus-1/services
 SYSTEMD_USER_DIR ?= $(DATA_HOME)/systemd/user
 SCHEMA_DIR ?= $(DATA_HOME)/theos/schemas.d
@@ -64,9 +80,10 @@ QS_LAUNCHER_DEST := $(CONFIG_HOME)/quickshell/launcher
 
 INSTALL_FILE := $(CURDIR)/scripts/install-file.sh
 
-.PHONY: all build build-sessiond test check-config \
-	install install-osd install-osd-config install-niri-config install-quickshell-config install-config \
-	install-sessiond install-icons install-wallpapers install-oo7 clean help
+.PHONY: all build build-sessiond build-wallctl build-wallctl-renderer test check-config \
+	install install-osd install-wallctl install-wallctl-renderer \
+	install-osd-config install-niri-config install-quickshell-config install-config \
+	install-sessiond install-icons install-wallpapers install-default-wallpaper install-oo7 clean help
 
 all: build
 
@@ -86,6 +103,22 @@ build-sessiond:
 	fi
 	$(CARGO) build --release --locked --manifest-path "$(SESSIOND_MANIFEST)"
 
+build-wallctl:
+	@if [ "$$({ id -u; } 2>/dev/null || echo 1)" -eq 0 ]; then \
+		echo "error: do not run 'make build-wallctl' under root / sudo." >&2; \
+		echo "Run 'make build-wallctl' as your regular user." >&2; \
+		exit 1; \
+	fi
+	$(CARGO) build --release --locked --manifest-path "$(WALLCTL_MANIFEST)"
+
+build-wallctl-renderer:
+	@if [ "$$({ id -u; } 2>/dev/null || echo 1)" -eq 0 ]; then \
+		echo "error: do not run 'make build-wallctl-renderer' under root / sudo." >&2; \
+		echo "Run 'make build-wallctl-renderer' as your regular user." >&2; \
+		exit 1; \
+	fi
+	$(CARGO) build --release --locked --manifest-path "$(WALLCTL_RENDERER_MANIFEST)"
+
 test: check-config
 	$(CARGO) test --locked --manifest-path "$(OSD_MANIFEST)"
 
@@ -100,7 +133,8 @@ check-config:
 	@set -e; for schema in "$(SESSIOND_SCHEMA)" \
 		sessiond/schemas/config.quickshell_topbar.json \
 		sessiond/schemas/config.ui.json \
-		"$(OSD_SCHEMA)"; do \
+		"$(OSD_SCHEMA)" \
+		"$(WALLCTL_SCHEMA)"; do \
 		python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$$schema" >/dev/null; \
 		echo "ok: $$schema"; \
 	done
@@ -111,6 +145,7 @@ check-config:
 	@sh -n scripts/agent/check-launcher.sh && echo "ok: scripts/agent/check-launcher.sh"
 	@sh -n scripts/agent/check-osd-global-ui.sh && echo "ok: scripts/agent/check-osd-global-ui.sh"
 	@sh -n scripts/agent/check-session-ui-docs.sh && echo "ok: scripts/agent/check-session-ui-docs.sh"
+	@sh -n scripts/agent/check-install-default-wallpaper.sh && echo "ok: scripts/agent/check-install-default-wallpaper.sh"
 	@if command -v bash >/dev/null 2>&1; then \
 		bash -n "$(NIRI_SRC)/scripts/layout-switch-osd" \
 			&& echo "ok: $(NIRI_SRC)/scripts/layout-switch-osd"; \
@@ -135,6 +170,18 @@ install-osd: build
 	@echo "ok: $(DESTDIR)$(SCHEMA_DIR)/config.osd.json"
 	install -Dm755 "$(OSD_BIN)" "$(DESTDIR)$(BINDIR)/osd"
 	@echo "ok: $(DESTDIR)$(BINDIR)/osd"
+
+# Install the wallpaper control CLI and the schema consumed by sessiond.
+install-wallctl: build-wallctl
+	install -Dm644 "$(WALLCTL_SCHEMA)" "$(DESTDIR)$(SCHEMA_DIR)/config.wallpaper.json"
+	@echo "ok: $(DESTDIR)$(SCHEMA_DIR)/config.wallpaper.json"
+	install -Dm755 "$(WALLCTL_BIN)" "$(DESTDIR)$(BINDIR)/wallctl"
+	@echo "ok: $(DESTDIR)$(BINDIR)/wallctl"
+
+# Install the resident wallpaper renderer launched on demand by wallctl.
+install-wallctl-renderer: build-wallctl-renderer
+	install -Dm755 "$(WALLCTL_RENDERER_BIN)" "$(DESTDIR)$(BINDIR)/wallctl-renderer"
+	@echo "ok: $(DESTDIR)$(BINDIR)/wallctl-renderer"
 
 # Install the example OSD configuration without replacing user changes by default.
 install-osd-config:
@@ -180,9 +227,9 @@ install-quickshell-config:
 # Group all user configuration installation under one reusable target.
 install-config: install-osd-config install-niri-config install-quickshell-config
 
-# Main entry point: install the core theOS userland. Optional system integrations
-# (oo7 and the standalone session daemon) remain separate targets.
-install: install-osd install-config install-icons
+# Main entry point: install the core theOS userland, including sessiond, the
+# bundled wallpapers, and the first-run wallpaper seed. oo7 remains separate.
+install: install-osd install-wallctl install-wallctl-renderer install-config install-icons install-default-wallpaper
 	@echo "theOS core installation completed."
 
 install-oo7:
@@ -234,6 +281,52 @@ install-wallpapers:
 	done < "$$tmp"
 	@echo "wallpapers installed to $(DESTDIR)$(WALLPAPER_DIR)"
 
+# Seed the first-run wallpaper through sessiond. The wallctl schema is installed
+# before the daemon is restarted so the namespace is available to theosctl.
+# Existing wallctl/renderer installations with an existing sessiond source or
+# wallctl config are left untouched unless FORCE=1 is set.
+install-default-wallpaper: install-wallctl install-wallctl-renderer install-sessiond install-wallpapers
+	@if [ -n "$(DESTDIR)" ]; then \
+		echo "skip: staged install; not restarting sessiond or setting the wallpaper"; \
+		exit 0; \
+	fi
+	@if [ "$(shell id -u)" -eq 0 ]; then \
+		echo "skip: run the wallpaper setup as the desktop user, not root"; \
+		exit 0; \
+	fi
+	@set -e; \
+	theosctl_bin="$(BINDIR)/theosctl"; \
+	if [ ! -x "$$theosctl_bin" ]; then \
+		theosctl_bin=$$(command -v theosctl || true); \
+	fi; \
+	if [ -z "$$theosctl_bin" ]; then \
+		echo "error: theosctl not found; cannot set the default wallpaper" >&2; \
+		exit 1; \
+	fi; \
+	if [ ! -f "$(abspath $(DEFAULT_WALLPAPER))" ]; then \
+		echo "error: default wallpaper not found: $(abspath $(DEFAULT_WALLPAPER))" >&2; \
+		exit 1; \
+	fi; \
+	if ! command -v systemctl >/dev/null 2>&1; then \
+		echo "error: systemctl is required to restart theos-sessiond" >&2; \
+		exit 1; \
+	fi; \
+	systemctl --user daemon-reload; \
+	systemctl --user restart theos-sessiond; \
+	if ! "$$theosctl_bin" schema show config.wallpaper >/dev/null 2>&1; then \
+		echo "error: theos-sessiond did not load the config.wallpaper schema" >&2; \
+		exit 1; \
+	fi; \
+	wallpaper_source="$$("$$theosctl_bin" get config.wallpaper.source 2>/dev/null || true)"; \
+	wallctl_config="$${WALLCTL_CONFIG:-$(CONFIG_HOME)/wallctl/config.yaml}"; \
+	if [ "$(WALLCTL_PREINSTALLED)" = "1" ] && [ "$(FORCE)" != "1" ] && \
+	   { { [ -n "$$wallpaper_source" ] && [ "$$wallpaper_source" != '""' ]; } || [ -f "$$wallctl_config" ]; }; then \
+		echo "keep: existing wallpaper configuration (theosctl source=$$wallpaper_source)"; \
+		exit 0; \
+	fi; \
+	"$$theosctl_bin" set config.wallpaper.source "$(abspath $(DEFAULT_WALLPAPER))" --wait-durable; \
+	echo "default wallpaper: $(abspath $(DEFAULT_WALLPAPER))"
+
 install-sessiond: build-sessiond
 	BIN_SOURCE=sessiond/target/release \
 	DESTDIR="$(DESTDIR)" \
@@ -257,12 +350,17 @@ help:
 		'Targets:' \
 		'  build         Build the Rust OSD in release mode' \
 		'  build-sessiond Build the standalone session daemon in release mode' \
+		'  build-wallctl Build the wallpaper control CLI in release mode' \
+		'  build-wallctl-renderer Build the resident wallpaper renderer in release mode' \
 		'  test          Run Rust tests and validate configuration/scripts' \
-		'  install       Install core theOS components: OSD, configuration, and icons' \
+		'  install       Install core theOS: OSD, wallctl, renderer, sessiond, wallpapers, config, and icons' \
 		'  install-osd   Install the OSD binary and schema' \
+		'  install-wallctl Install the wallctl CLI and wallpaper schema' \
+		'  install-wallctl-renderer Install the resident wallpaper renderer' \
 		'  install-config Install default OSD, Niri, and Quickshell configuration' \
 		'  install-icons Install or update the default icon theme' \
 		'  install-wallpapers Install bundled wallpapers (system or per-user data dir)' \
+		'  install-default-wallpaper Restart sessiond and seed the first-run wallpaper' \
 		'  install-oo7   Install oo7 Secret Service and XDG Secret portal backend (Arch Linux)' \
 		'  install-sessiond Install daemon, D-Bus activation file, and user unit' \
 		'  clean         Remove generated Rust build artifacts' \
@@ -281,7 +379,8 @@ help:
 		'  SYSTEMD_USER_DIR  systemd user unit directory' \
 		'  SCHEMA_DIR    Shipped schema directory' \
 		'  WALLPAPER_DIR Wallpaper destination (default: system when root, else ~/.local/share/theOS/wallpapers)' \
-		'  FORCE=1       Back up conflicting configuration files and replace them' \
+		'  DEFAULT_WALLPAPER First-run wallpaper (default: $$WALLPAPER_DIR/meeting_poing.png)' \
+		'  FORCE=1       Back up/replace conflicting config and reset the default wallpaper' \
 		'  DESTDIR       Stage installation under this prefix' \
 		'  CARGO         Cargo executable (default: cargo)' \
 		'  TASK_ID       Task ID for verify-task / verify-status targets'

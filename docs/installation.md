@@ -17,12 +17,12 @@ sudo pacman -S --needed base-devel pkgconf wayland cairo pango fontconfig \
    git clone --recursive https://github.com/hytalo-bassi/theOS.git
    cd theOS
    ```
-2. Build and install OSD and shell configurations:
+2. Build and install OSD, wallctl, wallctl-renderer, sessiond, wallpapers, the default wallpaper, and shell configurations:
    ```sh
    make build
    make install
    ```
-3. Install sessiond canonical configuration engine and D-Bus services:
+3. Optionally refresh sessiond without reinstalling everything:
    ```sh
    make build-sessiond
    make install-sessiond
